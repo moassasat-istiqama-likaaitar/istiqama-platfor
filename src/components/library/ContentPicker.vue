@@ -44,10 +44,8 @@ const QUESTIONS = { level: 'في أي سنة؟', subject: 'في أي مادة؟'
 // التلميذ: سنته معروفة، ولا يرى إلا دروسه المفتوحة
 const studentClass = computed(() => (auth.role === 'student' ? auth.active.classId || auth.active.class?.id : null))
 const studentLevel = computed(() => classes.find((c) => c.id === studentClass.value)?.levelId)
-const levelOpts = computed(() => {
-  if (auth.role === 'editor') { const ids = (auth.active.levels || []).map((l) => l.id); return levels.filter((l) => ids.includes(l.id)) }
-  return levels
-})
+// المعلم والمحرر والإدارة يرون كل محتويات المكتبة، فيبلّغون عن أي محتوى فيها
+const levelOpts = computed(() => levels)
 const step = ref('level')
 const level = ref(null)
 const subject = ref(null)
