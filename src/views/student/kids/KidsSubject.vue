@@ -10,33 +10,55 @@
       </div>
     </header>
 
-    <!-- خريطة: كل محور جزيرة، وكل درس محطة -->
-    <div v-for="(ax, ai) in groups" :key="ai" class="island">
-      <div class="island__title"><span>{{ ai + 1 }}</span>{{ axisName(ax.name) }}</div>
-      <div class="path">
-        <div v-for="(l, i) in ax.lessons" :key="l.id" class="node" :class="`node--${l.state}`" :style="{ '--x': offset(i) }">
-          <RouterLink :to="`/app/lesson/${l.id}`" class="node__btn" @click="tap">
-            <i v-if="l.state === 'locked'" class="pi pi-lock" />
-            <i v-else-if="l.state === 'done'" class="pi pi-star-fill" />
-            <i v-else-if="l.state === 'current'" class="pi pi-play" />
-            <span v-else>{{ i + 1 }}</span>
-          </RouterLink>
-          <span class="node__name">{{ l.title }}</span>
-        </div>
+    <!-- خريطة الجزر: كل محور جزيرة عائمة (المقفلة عليها قفل)، وعند فتحها يظهر طريقها المتعرّج بدروسها -->
+    <template v-if="!cur">
+      <div class="isles">
+        <svg class="isles__clouds" viewBox="0 0 400 300" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><g fill="#fff" opacity=".75"><ellipse cx="60" cy="40" rx="50" ry="16"/><ellipse cx="90" cy="32" rx="30" ry="16"/><ellipse cx="330" cy="150" rx="56" ry="17"/><ellipse cx="360" cy="140" rx="30" ry="15"/><ellipse cx="120" cy="260" rx="60" ry="16"/></g></svg>
+        <button v-for="(ax, ai) in groups" :key="ai" type="button" class="isle" :class="{ locked: ax.locked, done: ax.done === ax.lessons.length }" :style="{ '--i': ai }" :disabled="ax.locked" @click="open(ai)">
+          <svg viewBox="0 0 160 130" class="isle__art" aria-hidden="true" v-html="islandArt(ai)" />
+          <span v-if="ax.locked" class="isle__lock"><i class="pi pi-lock" /></span>
+          <span class="isle__name">{{ axisName(ax.name) }}</span>
+          <span class="isle__prog"><i class="pi pi-star-fill" /> {{ ax.done }}/{{ ax.lessons.length }}</span>
+        </button>
       </div>
-    </div>
-    <div class="finish"><i class="pi pi-trophy" /></div>
+    </template>
+    <template v-else>
+      <button v-if="groups.length > 1" type="button" class="ks__toMap" @click="cur = null"><i class="pi pi-map" /> كل الجزر</button>
+      <h2 class="ks__isle">{{ axisName(cur.name) }}</h2>
+      <WindingRoad :nodes="roadNodes" :per="4" :lands="LAND_ORDER[curIndex % LAND_ORDER.length]" @tap="tap" />
+    </template>
   </div>
 </template>
 
 <script setup>
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { chime } from '@/utils/celebrate'
+import WindingRoad from '@/components/student/WindingRoad.vue'
 
 const props = defineProps({ s: { type: Object, required: true } })
-const groups = computed(() => props.s.axes.map((a) => ({ name: a.name, lessons: props.s.lessons.filter((l) => l.axis === a.name) })))
+const groups = computed(() => props.s.axes.map((a) => {
+  const ls = props.s.lessons.filter((l) => l.axis === a.name)
+  return { name: a.name, lessons: ls, done: ls.filter((l) => l.state === 'done').length, locked: ls.every((l) => l.state === 'locked') }
+}))
+// تُفتح مباشرة الجزيرة التي فيها الدرس الحالي إن كان المحور واحداً
+const curIndex = ref(props.s.axes.length === 1 ? 0 : -1)
+const cur = computed({ get: () => groups.value[curIndex.value] || null, set: (v) => (curIndex.value = v === null ? -1 : curIndex.value) })
+const open = (i) => { tap(); curIndex.value = i }
+const LAND_ORDER = [['sky', 'sea', 'forest'], ['forest', 'mountain', 'sky'], ['sea', 'oasis', 'desert'], ['desert', 'oasis', 'mountain']]
+const roadNodes = computed(() => (cur.value?.lessons || []).map((l, i) => ({
+  key: l.id, to: `/app/lesson/${l.id}`, label: l.title, state: l.state === 'open' ? 'next' : l.state,
+  stars: l.state === 'done' ? 3 : undefined, sub: l.state === 'current' ? 'ابدأ من هنا' : ''
+})))
+// رسوم جزر أصلية: قاعدة صخرية عائمة، وعشب، ومعلم مختلف لكل جزيرة
+const LANDMARKS = [
+  '<rect x="70" y="22" width="20" height="38" rx="4" fill="#fff"/><path d="M66 24 L80 6 L94 24Z" fill="#8e7cf0"/><rect x="76" y="40" width="8" height="12" rx="4" fill="#8e7cf0"/>',
+  '<rect x="76" y="34" width="8" height="26" fill="#8b5a2b"/><circle cx="80" cy="28" r="20" fill="#5fb85a"/><circle cx="66" cy="36" r="12" fill="#6fca69"/><circle cx="94" cy="36" r="12" fill="#6fca69"/>',
+  '<rect x="60" y="34" width="40" height="26" rx="3" fill="#fff4d6"/><path d="M56 36 L80 16 L104 36Z" fill="#ef7d57"/><rect x="74" y="44" width="12" height="16" rx="6" fill="#c56b3c"/>',
+  '<path d="M60 60 Q60 24 80 24 Q100 24 100 60Z" fill="#fff"/><path d="M72 30 Q80 8 88 30Z" fill="#46b3e6"/><rect x="76" y="44" width="8" height="16" rx="4" fill="#46b3e6"/>',
+  '<path d="M78 60 q2-30 6-40" stroke="#8b5a2b" stroke-width="5" fill="none"/><path d="M84 22 q-16-6-26 4 M84 22 q16-6 26 4 M84 22 q-10 10-8 20 M84 22 q10 10 8 20" stroke="#3f8a4a" stroke-width="5" fill="none" stroke-linecap="round"/>'
+]
+const islandArt = (i) => `<ellipse cx="80" cy="122" rx="40" ry="5" fill="rgba(0,0,0,.08)"/><path d="M22 66 Q80 140 138 66Z" fill="#a78a6e"/><path d="M40 70 Q80 118 120 70Z" fill="#8a6d55"/><ellipse cx="80" cy="64" rx="60" ry="16" fill="#7fd36e"/><ellipse cx="80" cy="60" rx="56" ry="13" fill="#9be27f"/>${LANDMARKS[i % LANDMARKS.length]}`
 const axisName = (n) => (n.includes(':') ? n.split(':').slice(1).join(':').trim() : n)
-const offset = (i) => `${[0, 60, 90, 60, 0, -60, -90, -60][i % 8]}px`
 const tap = () => chime('tap', 'kids')
 </script>
 
@@ -49,19 +71,21 @@ const tap = () => chime('tap', 'kids')
 .ks__icon i { font-size: 2rem; }
 .ks__head h1 { margin: 0; font-size: 2rem; }
 .ks__stars i { color: #ffe066; font-size: 1.2rem; margin-inline-end: 2px; }
-.island { background: var(--surface); border-radius: 32px; padding: 1.25rem 1rem 1.5rem; box-shadow: var(--shadow); }
-.island__title { display: flex; align-items: center; gap: 0.6rem; font-family: var(--font-display); font-size: 1.35rem; font-weight: 700; color: color-mix(in srgb, var(--c) 75%, #000); margin-bottom: 1rem; }
-.island__title span { width: 40px; height: 40px; border-radius: 50%; background: var(--a); color: #fff; display: grid; place-items: center; }
-.path { display: flex; flex-direction: column; align-items: center; gap: 1.1rem; position: relative; }
-.node { display: flex; flex-direction: column; align-items: center; gap: 0.35rem; transform: translateX(var(--x)); max-width: 220px; text-align: center; }
-.node__btn { display: grid; place-items: center; width: 84px; height: 84px; border-radius: 50%; text-decoration: none; font-family: var(--font-display); font-size: 1.8rem; font-weight: 800; background: #fff; color: var(--c); border: 5px solid color-mix(in srgb, var(--c) 25%, #fff); box-shadow: 0 7px 0 color-mix(in srgb, var(--c) 22%, #ddd); transition: transform 0.12s; }
-.node__btn:active { transform: translateY(5px); box-shadow: 0 2px 0 color-mix(in srgb, var(--c) 22%, #ddd); }
-.node--done .node__btn { background: #ffc93c; color: #fff; border-color: #fff; box-shadow: 0 7px 0 #d99a00; }
-.node--current .node__btn { background: var(--c); color: #fff; border-color: #fff; box-shadow: 0 7px 0 color-mix(in srgb, var(--c) 60%, #000); animation: pulse 1.6s infinite; }
-.node__btn i { font-size: 1.8rem; }
-@keyframes pulse { 50% { transform: scale(1.08); } }
-.node__name { font-weight: 700; font-size: 1rem; line-height: 1.3; }
-.finish { align-self: center; width: 76px; height: 76px; border-radius: 50%; background: linear-gradient(135deg, #ffd54a, #ff9f1c); color: #fff; display: grid; place-items: center; box-shadow: 0 7px 0 #c77700; }
-.finish i { font-size: 2rem; }
-@media (max-width: 560px) { .node { transform: translateX(calc(var(--x) * 0.5)); } .ks__icon { display: none; } }
+.isles { position: relative; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.2rem 0.8rem; padding: 1.4rem 1rem 1.6rem; border-radius: 32px; overflow: hidden; background: linear-gradient(#bfe6ff 0%, #8fd3f7 55%, #5cb8e8 100%); box-shadow: var(--shadow); }
+.isles__clouds { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.isle { position: relative; border: 0; background: none; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 0.2rem; font: inherit; color: inherit; animation: float 5s ease-in-out infinite; animation-delay: calc(var(--i) * -1.3s); }
+.isle:nth-child(odd) { transform: translateY(18px); }
+.isle__art { width: min(170px, 100%); height: auto; filter: drop-shadow(0 8px 10px rgba(0, 60, 110, 0.18)); }
+.isle__name { font-family: var(--font-display); font-weight: 800; font-size: 1.05rem; color: #fff; text-shadow: 0 2px 0 color-mix(in srgb, var(--c) 70%, #000), 0 0 6px rgba(0, 0, 0, 0.25); text-align: center; line-height: 1.25; }
+.isle__prog { font-size: 0.82rem; font-weight: 700; background: rgba(255, 255, 255, 0.85); border-radius: 999px; padding: 0.05rem 0.6rem; }
+.isle__prog i { color: #ffb400; }
+.isle.locked { cursor: default; }
+.isle.locked .isle__art { filter: grayscale(0.55) brightness(0.95) drop-shadow(0 8px 10px rgba(0, 60, 110, 0.15)); }
+.isle__lock { position: absolute; top: 34%; inset-inline-start: 50%; transform: translateX(50%); width: 52px; height: 52px; border-radius: 50%; background: linear-gradient(#f1f4f8, #c9d1dc); border: 4px solid #fff; display: grid; place-items: center; color: #5b6676; font-size: 1.4rem; box-shadow: 0 4px 0 #9aa5b4; }
+[dir='rtl'] .isle__lock { transform: translateX(50%); }
+@keyframes float { 50% { margin-top: -8px; } }
+@media (prefers-reduced-motion: reduce) { .isle { animation: none; } }
+.ks__toMap { align-self: flex-start; border: 0; background: var(--surface); border-radius: 999px; padding: 0.45rem 1rem; font: inherit; font-weight: 700; cursor: pointer; box-shadow: var(--shadow); display: inline-flex; gap: 0.4rem; align-items: center; }
+.ks__isle { margin: 0; font-family: var(--font-display); font-size: 1.4rem; }
+@media (max-width: 560px) { .ks__icon { display: none; } }
 </style>

@@ -78,6 +78,7 @@ const routes = [
       { path: 'reports-schools', name: 'reports-schools', component: () => import('@/views/admin/ReportsView.vue'), props: { kind: 'schools' }, meta: { roles: ['admin', 'super_admin'] } },
       { path: 'reports-files', name: 'reports-files', component: () => import('@/views/admin/ReportsView.vue'), props: { kind: 'files' }, meta: { roles: ['admin', 'super_admin'] } },
       { path: 'reports-contributors', name: 'reports-contributors', component: () => import('@/views/reports/InsightsView.vue'), props: { kind: 'contributors' }, meta: { roles: ['admin', 'super_admin', 'editor'] } },
+      { path: 'reports-raters', name: 'reports-raters', component: () => import('@/views/reports/InsightsView.vue'), props: { kind: 'raters' }, meta: { roles: ['admin', 'super_admin', 'editor'] } },
       { path: 'reports-ratings', name: 'reports-ratings', component: () => import('@/views/reports/InsightsView.vue'), props: { kind: 'ratings' }, meta: { roles: ['admin', 'super_admin', 'editor'] } },
       { path: 'reports-activity', name: 'reports-activity', component: () => import('@/views/reports/InsightsView.vue'), props: { kind: 'activity' }, meta: { roles: ['admin', 'super_admin', 'teacher'] } },
       { path: 'reports-teachers', name: 'reports-teachers', component: () => import('@/views/reports/InsightsView.vue'), props: { kind: 'teachers' }, meta: { roles: ['admin', 'super_admin'] } },

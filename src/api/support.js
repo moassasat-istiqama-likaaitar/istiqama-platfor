@@ -26,7 +26,7 @@ const tickets = collection('tickets', () => {
 })
 /** بلاغ جديد من «البلاغات والمقترحات» يصبح تذكرة عند جهته */
 export function addTicketFromReport(r) {
-  tickets.insert({ id: 'T-' + (1100 + tickets.all().length), personId: r.personId, title: r.title, description: r.description, type: r.type, kind: r.kind || null, status: 'open', priority: PRIORITY[r.type] || 'normal', assignee: null, at: r.at, thread: [{ from: 'user', name: fullName(personOf(r.personId)), body: r.description, at: r.at }] })
+  tickets.insert({ id: 'T-' + (1100 + tickets.all().length), personId: r.personId, title: r.title, description: r.description, type: r.type, kind: r.kind || null, contentId: r.contentId || null, contentPath: r.contentPath || '', status: 'open', priority: PRIORITY[r.type] || 'normal', assignee: null, at: r.at, thread: [{ from: 'user', name: fullName(personOf(r.personId)), body: r.description, at: r.at }] })
 }
 const incidents = collection('incidents', () => [
   { id: 'INC-12', title: 'بطء في تشغيل الفيديوهات', severity: 'major', status: 'monitoring', affected: 'كل المدارس', started: new Date(Date.now() - 20 * 36e5).toISOString(), updates: [{ at: new Date(Date.now() - 20 * 36e5).toISOString(), text: 'رُصد بطء في خادم الفيديو.' }, { at: new Date(Date.now() - 16 * 36e5).toISOString(), text: 'تم تحويل الحمل إلى خادم احتياطي؛ المراقبة مستمرة.' }] },

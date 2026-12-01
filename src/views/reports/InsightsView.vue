@@ -53,6 +53,19 @@
       <p class="muted note"><i class="pi pi-info-circle" /> المعلم النشط: له عملية واحدة على الأقل خلال آخر 7 أيام (دخول، إدراج، تصحيح، رفع).</p>
     </template>
 
+    <!-- جهد المعلمين في التقدير -->
+    <template v-else-if="kind === 'raters'">
+      <StatTiles :items="[
+        { label: 'المعلمون', value: r.totals.teachers, icon: 'pi pi-users' },
+        { label: 'قدّروا عنصراً على الأقل', value: r.totals.raters, icon: 'pi pi-star', tone: 'amber', hint: r.totals.share + '% من المعلمين' },
+        { label: 'مجموع التقديرات', value: r.totals.ratings, icon: 'pi pi-chart-bar', tone: 'purple' }
+      ]" />
+      <RecordTable :rows="r.rows" :columns="raterCols" :search-keys="['name', 'school', 'subjects']" :filters="[{ key: 'school', label: 'المدرسة', options: opts(r.rows, 'school') }]" unit="معلم">
+        <template #toolbar><Button label="تصدير" icon="pi pi-download" size="small" outlined severity="secondary" @click="exportCsv('جهد-التقدير.csv', r.rows, raterCols)" /></template>
+      </RecordTable>
+      <p class="muted note"><i class="pi pi-info-circle" /> نسبة التغطية: ما قدّره المعلم من العناصر التي أدرجها في أقسامه. التقدير بسؤالين للمحتوى وسؤال للتقييمات، ويُؤكَّد قبل حفظه.</p>
+    </template>
+
     <!-- تقديرات المحتوى -->
     <template v-else>
       <StatTiles :items="[
@@ -80,12 +93,12 @@ import BarList from '@/components/ui/BarList.vue'
 import RecordTable from '@/components/ui/RecordTable.vue'
 import { useAuthStore } from '@/stores/auth'
 import { contributorsReport, studentActivityReport, teacherActivityReport } from '@/api/insights'
-import { ratingsReport } from '@/api/ratings'
+import { ratingsReport, ratersReport } from '@/api/ratings'
 import { exportCsv } from '@/utils/exportCsv'
 
 const props = defineProps({ kind: { type: String, required: true } })
 const auth = useAuthStore()
-const TITLES = { contributors: 'المساهمون في المكتبة', activity: 'نشاط التلاميذ', teachers: 'نشاط المعلمين', ratings: 'تقديرات المحتوى' }
+const TITLES = { raters: 'جهد المعلمين في التقدير', contributors: 'المساهمون في المكتبة', activity: 'نشاط التلاميذ', teachers: 'نشاط المعلمين', ratings: 'تقديرات المحتوى' }
 const subtitle = computed(() => {
   if (auth.role === 'teacher') return 'نسبة نشاط تلاميذ أقسامك، تلميذاً تلميذاً.'
   if (auth.role === 'editor') return 'في حدود مستوياتك.'
@@ -98,6 +111,7 @@ const schoolActCols = [{ field: 'school', label: 'المدرسة' }, { field: 's
 const studentActCols = [{ field: 'name', label: 'التلميذ', type: 'person', sub: 'className' }, { field: 'activeLabel', label: 'الحالة' }, { field: 'seen', label: 'آخر تفاعل' }, { field: 'minutesWeek', label: 'دقائق/أسبوع' }, { field: 'progress', label: 'التقدّم', type: 'progress' }]
 const teacherActCols = [{ field: 'name', label: 'المعلم' }, { field: 'school', label: 'المدرسة' }, { field: 'days', label: 'أيام النشاط (7)' }, { field: 'seen', label: 'آخر نشاط' }, { field: 'uploads', label: 'رفع للمكتبة' }, { field: 'graded', label: 'تصحيحات' }, { field: 'classes', label: 'الأقسام' }]
 const ratingCols = [{ field: 'title', label: 'العنصر' }, { field: 'kindLabel', label: 'النوع' }, { field: 'subject', label: 'المادة' }, { field: 'students', label: 'استفادة التلاميذ /5' }, { field: 'studentsCount', label: 'عدد' }, { field: 'explain', label: 'الشرح (المعلمون)' }, { field: 'design', label: 'الجاذبية والتصميم' }, { field: 'importance', label: 'أهمية التقييم' }, { field: 'teachersCount', label: 'عدد المعلمين' }]
+const raterCols = [{ field: 'name', label: 'المعلم' }, { field: 'school', label: 'المدرسة' }, { field: 'total', label: 'التقديرات' }, { field: 'contents', label: 'محتوى' }, { field: 'activities', label: 'تقييمات' }, { field: 'coverageLabel', label: 'التغطية' }, { field: 'subjects', label: 'المواد' }, { field: 'last', label: 'آخر تقدير' }]
 const seen = (d) => (d === 0 ? 'اليوم' : d === 1 ? 'أمس' : `منذ ${d} أيام`)
 
 const r = ref(null)
@@ -105,6 +119,11 @@ onMounted(async () => {
   const levelIds = auth.role === 'editor' ? (auth.active.levels || []).map((l) => l.id) : null
   if (props.kind === 'contributors') r.value = await contributorsReport({ levelIds })
   else if (props.kind === 'ratings') r.value = await ratingsReport({ levelIds })
+  else if (props.kind === 'raters') {
+    const x = await ratersReport({ levelIds })
+    x.rows = x.rows.map((t) => ({ ...t, coverageLabel: t.coverage === null ? '—' : t.coverage + '%', last: t.lastDays === null ? 'لم يقدّر بعد' : seen(t.lastDays) }))
+    r.value = x
+  }
   else if (props.kind === 'teachers') {
     const x = await teacherActivityReport()
     x.teachers = x.teachers.map((t) => ({ ...t, seen: seen(t.lastSeenDays) }))

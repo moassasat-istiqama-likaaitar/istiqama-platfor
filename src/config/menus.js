@@ -34,7 +34,8 @@ const adminMenu = [
     item('reports-activity', 'pi pi-bolt', ['RP02'], 7),
     item('reports-teachers', 'pi pi-briefcase', ['RP03'], 7),
     item('reports-contributors', 'pi pi-users', ['RP01'], 7),
-    item('reports-ratings', 'pi pi-star', ['RP04'], 7)
+    item('reports-ratings', 'pi pi-star', ['RP04'], 7),
+    item('reports-raters', 'pi pi-star-half', ['RP05'], 7)
   ]),
   group('settings', 'pi pi-cog', [
     item('schools', 'pi pi-building', ['AD07'], 7),
@@ -82,7 +83,8 @@ export const MENUS = {
     group('reports', 'pi pi-chart-bar', [
       item('editor-reports', 'pi pi-chart-bar', ['ED06'], 5),
       item('reports-contributors', 'pi pi-users', ['RP01'], 5),
-      item('reports-ratings', 'pi pi-star', ['RP04'], 5)
+      item('reports-ratings', 'pi pi-star', ['RP04'], 5),
+      item('reports-raters', 'pi pi-star-half', ['RP05'], 5)
     ]),
     item('tickets', 'pi pi-ticket', ['SU02'], 5),
     feedback

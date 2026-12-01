@@ -2,7 +2,9 @@ import { respond } from './client'
 import { collection } from '@/mock/collections'
 import { contents, activities, subjects } from '@/mock/content'
 import { assignments } from '@/mock/db'
-import { uploads } from './bank'
+import { uploads, linksBy } from './bank'
+import { schools, classes } from '@/mock/db'
+import { fullName, personOf } from './people'
 
 /**
  * التقدير بالنجوم (1–5): التلميذ يقدّر استفادته من المحتوى، والمعلم يقدّر تصميم المحتوى أو الواجب/التقييم.
@@ -11,7 +13,8 @@ import { uploads } from './bank'
 const seed = () => {
   const out = []
   const studs = assignments.filter((a) => a.role === 'student').slice(0, 400)
-  const teachers = assignments.filter((a) => a.role === 'teacher')
+  // بيانات تجريبية: نحو ثلثي المعلمين يقدّرون، بدرجات جهد مختلفة
+  const teachers = assignments.filter((a) => a.role === 'teacher').filter((_, i) => i % 3 !== 2)
   const items = [...contents.map((c) => ['content', c.id]), ...activities.map((a) => ['activity', a.id])]
   items.forEach(([kind, id], i) => {
     const n = kind === 'content' ? 4 + (i % 9) : 0
@@ -28,7 +31,7 @@ const seed = () => {
   })
   return out
 }
-const ratings = collection('ratings2', seed)
+const ratings = collection('ratings3', seed)
 
 export const myRating = (itemId, personId) => ratings.find(`${itemId}:${personId}`)?.stars || 0
 /** معايير تقدير المعلم المحفوظة (محتوى: explain/design · تقييم: importance) */
@@ -75,5 +78,36 @@ export function ratingsReport({ levelIds = null } = {}) {
       rows: rows.sort((a, b) => (b.overall ?? 0) - (a.overall ?? 0)),
       low: rows.filter((r) => r.overall !== null && r.overall < 3).sort((a, b) => a.overall - b.overall).slice(0, 10)
     }
+  })
+}
+
+/**
+ * GET /api/reports/raters?levels= — جهد المعلمين في التقدير (المحرر: معلمو مستوياته · الإدارة العامة: الكل):
+ * عدد التقديرات، توزيعها (محتوى / تقييمات)، نسبة التغطية = ما قدّره مما أدرجه في أقسامه، المواد، وآخر تقدير.
+ * (بلا حكم على «جودة» التقدير)
+ */
+export function ratersReport({ levelIds = null } = {}) {
+  return respond(() => {
+    const byPerson = {}
+    ratings.all().filter((r) => r.role === 'teacher').forEach((r) => (byPerson[r.personId] ||= []).push(r))
+    const teachers = assignments.filter((a) => a.role === 'teacher')
+    const seen = new Set()
+    const rows = teachers.filter((a) => !seen.has(a.personId) && seen.add(a.personId)).map((a) => {
+      const lv = classes.filter((c) => (a.classIds || []).includes(c.id)).map((c) => c.levelId)
+      if (levelIds && !lv.some((l) => levelIds.includes(l))) return null
+      const rs = byPerson[a.personId] || []
+      const linked = new Set(linksBy(a.personId).map((l) => l.itemId))
+      const ratedLinked = [...linked].filter((id) => rs.some((r) => r.itemId === id)).length
+      const subjectsRated = [...new Set(rs.map((r) => itemMeta(r.kind, r.itemId)?.subject).filter(Boolean))]
+      const last = rs.map((r) => r.at).sort().pop() || null
+      return {
+        id: a.personId, name: fullName(personOf(a.personId)), school: schools.find((s) => s.id === a.schoolId)?.short || schools.find((s) => s.id === a.schoolId)?.name,
+        total: rs.length, contents: rs.filter((r) => r.kind === 'content').length, activities: rs.filter((r) => r.kind === 'activity').length,
+        linked: linked.size, coverage: linked.size ? Math.round((ratedLinked / linked.size) * 100) : null,
+        subjects: subjectsRated.join('، ') || '—', lastAt: last, lastDays: last ? Math.floor((Date.now() - new Date(last)) / 864e5) : null
+      }
+    }).filter(Boolean).sort((x, y) => y.total - x.total)
+    const active = rows.filter((r) => r.total > 0)
+    return { totals: { teachers: rows.length, raters: active.length, ratings: rows.reduce((n, r) => n + r.total, 0), share: rows.length ? Math.round((active.length / rows.length) * 100) : 0 }, rows }
   })
 }

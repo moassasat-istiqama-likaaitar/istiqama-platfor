@@ -32,12 +32,17 @@
               <SelectButton v-model="form.kind" :options="[{ label: 'مقترح', value: 'suggestion' }, { label: 'انشغال', value: 'concern' }]" option-label="label" option-value="value" />
               <small class="muted">مقترح: فكرة لتطوير المنصة · انشغال: أمر يقلقك وتريد أن تعرفه الإدارة. يصل الإدارة العامة.</small>
             </div>
-            <label class="field">
+            <!-- بلاغ المحتوى: يُحدَّد المحتوى نفسه بمسار السنة ← المادة ← الدرس ← المحتوى، ثم تُكتب الملاحظة -->
+            <div v-if="form.type === 'content'" class="field">
+              <span>حدّد المحتوى *</span>
+              <ContentPicker v-model="picked" />
+            </div>
+            <label v-else class="field">
               <span>{{ t('feedback.subject') }}</span>
               <InputText v-model="form.title" fluid />
             </label>
-            <label class="field">
-              <span>{{ t('feedback.description') }}</span>
+            <label v-if="form.type !== 'content' || picked" class="field">
+              <span>{{ form.type === 'content' ? `ملاحظتك على «${picked.title}»` : t('feedback.description') }}</span>
               <Textarea v-model="form.description" rows="5" auto-resize fluid />
             </label>
             <Button type="button" :label="t('feedback.attach')" icon="pi pi-paperclip" severity="secondary" outlined class="attach" @click="attach" />
@@ -83,6 +88,7 @@ import Message from 'primevue/message'
 import Tag from 'primevue/tag'
 import PageHeader from '@/components/PageHeader.vue'
 import EmptyState from '@/components/EmptyState.vue'
+import ContentPicker from '@/components/library/ContentPicker.vue'
 import * as reportsApi from '@/api/reports'
 import { useAuthStore } from '@/stores/auth'
 import { gregorian } from '@/utils/dates'
@@ -96,6 +102,7 @@ const mine = ref([])
 const saving = ref(false)
 const error = ref('')
 const form = reactive({ type: 'technical', kind: null, title: '', description: '' })
+const picked = ref(null)
 
 const types = [
   { value: 'content', icon: 'pi pi-book' },
@@ -114,7 +121,10 @@ async function submit() {
   error.value = ''
   saving.value = true
   try {
-    await reportsApi.create(auth.person.id, auth.activeAssignmentId, form)
+    if (form.type === 'content' && !picked.value) throw new Error('حدّد المحتوى المقصود أولاً')
+    const data = form.type === 'content' ? { ...form, title: `بلاغ على محتوى: ${picked.value.title}`, contentId: picked.value.id, contentPath: [picked.value.level?.name, picked.value.subject?.name, picked.value.lesson?.title].filter(Boolean).join(' ← ') } : { ...form }
+    await reportsApi.create(auth.person.id, auth.activeAssignmentId, data)
+    picked.value = null
     toast.add({ severity: 'success', summary: t('feedback.sent'), life: 2500 })
     Object.assign(form, { kind: null, title: '', description: '' })
     await load()

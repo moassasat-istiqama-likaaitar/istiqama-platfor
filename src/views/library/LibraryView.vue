@@ -104,6 +104,7 @@
 
 <script setup>
 import { ref, reactive, computed, onMounted } from 'vue'
+import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { useToast } from 'primevue/usetoast'
 import Button from 'primevue/button'
@@ -127,6 +128,7 @@ const { t } = useI18n()
 const toast = useToast()
 const auth = useAuthStore()
 
+const route = useRoute()
 const items = ref([])
 const facets = ref(null)
 const f = reactive({ q: '', level: null, subjectKey: null, lessonId: null, status: null, type: null, classification: null })
@@ -194,6 +196,11 @@ function add() {
 onMounted(async () => {
   facets.value = await libraryApi.facets({ curator: curator.value })
   f.level = myLevel()
+  // فتح محتوى بعينه (مثلاً من بلاغ محتوى): ?open=<المعرّف>
+  if (route.query.open) {
+    const hit = (await libraryApi.list({}, { curator: curator.value })).find((c) => c.id === route.query.open)
+    if (hit) { f.level = hit.levelId; open(hit) }
+  }
   reload()
 })
 </script>

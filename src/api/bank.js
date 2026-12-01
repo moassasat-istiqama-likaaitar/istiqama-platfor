@@ -75,6 +75,8 @@ function SEED_LINKS() {
 export const uploads = () => collection('uploads3', SEED_UPLOADS)
 export const teacherActs = () => collection('teacherActivities3', SEED_ACTS)
 const links = () => collection('classLinks2', SEED_LINKS)
+/** ما أدرجه شخص في الأقسام (لتقرير جهد التقدير) */
+export const linksBy = (personId) => links().all().filter((l) => l.by === personId)
 
 const lessonOf = (id) => lessons.find((l) => l.id === id)
 const subjectOf = (id) => subjects.find((s) => s.id === id)

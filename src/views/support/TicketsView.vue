@@ -20,6 +20,7 @@
           <span><i class="pi pi-building" /> {{ cur.school }}</span>
           <span><i class="pi pi-user-edit" /> {{ cur.assignee || 'غير مسند' }}</span>
         </div>
+        <RouterLink v-if="cur.contentId" :to="{ name: 'library-manage', query: { open: cur.contentId } }" class="cref"><i class="pi pi-book" /> المحتوى المعني: {{ cur.contentPath || cur.contentId }}</RouterLink>
         <div class="msgs">
           <div v-for="(m, i) in cur.thread" :key="i" class="m" :class="m.from"><b>{{ m.name }}</b><p>{{ m.body }}</p><small>{{ new Date(m.at).toLocaleString('ar-DZ', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) }}</small></div>
         </div>
@@ -84,6 +85,7 @@ const ago = (iso) => {
 </script>
 
 <style scoped>
+.cref { display: inline-flex; gap: 0.4rem; align-items: center; background: #eef2ff; color: #3730a3; border-radius: 10px; padding: 0.35rem 0.7rem; margin: 0.4rem 0; font-size: 0.86rem; }
 .tk { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; align-items: start; }
 .tk:has(.th) { grid-template-columns: 1.3fr 1fr; }
 .d { display: block; font-size: 0.76rem; }
