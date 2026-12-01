@@ -7,7 +7,11 @@
 
     <p class="cp__q">{{ QUESTIONS[step] }}</p>
 
-    <div v-if="step === 'level'" class="cp__grid">
+    <div v-if="step === 'child'" class="cp__grid">
+      <button v-for="k in kids" :key="k.id" type="button" class="cp__opt" @click="pickChild(k)"><i class="pi pi-user" /> {{ k.name }}</button>
+      <p v-if="!kids.length" class="muted">لا أبناء مرتبطون بحسابك.</p>
+    </div>
+    <div v-else-if="step === 'level'" class="cp__grid">
       <button v-for="l in levelOpts" :key="l.id" type="button" class="cp__opt" @click="pickLevel(l)">{{ l.name }}</button>
     </div>
     <div v-else-if="step === 'subject'" class="cp__grid">
@@ -30,7 +34,7 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
 import { useAuthStore } from '@/stores/auth'
-import { levels, classes } from '@/mock/db'
+import { levels, classes, assignments, persons } from '@/mock/db'
 import { subjects, lessons } from '@/mock/content'
 import { lessonOpenFor } from '@/api/bank'
 import * as libraryApi from '@/api/library'
@@ -39,10 +43,17 @@ defineProps({ modelValue: { type: Object, default: null } })
 const emit = defineEmits(['update:modelValue'])
 const auth = useAuthStore()
 const TYPE_ICON = { video: 'pi pi-video', pdf: 'pi pi-file-pdf', slides: 'pi pi-desktop', image: 'pi pi-image', audio: 'pi pi-volume-up', link: 'pi pi-link' }
-const QUESTIONS = { level: 'في أي سنة؟', subject: 'في أي مادة؟', lesson: 'في أي درس؟', content: 'أي محتوى؟ اضغط عليه.' }
+const QUESTIONS = { child: 'عن أي ابن؟', level: 'في أي سنة؟', subject: 'في أي مادة؟', lesson: 'في أي درس؟', content: 'أي محتوى؟ اضغط عليه.' }
 
-// التلميذ: سنته معروفة، ولا يرى إلا دروسه المفتوحة
-const studentClass = computed(() => (auth.role === 'student' ? auth.active.classId || auth.active.class?.id : null))
+// الولي: يبلّغ عمّا يظهر لأبنائه فقط (يختار الابن إن كانوا أكثر من واحد)
+const kids = computed(() => {
+  if (auth.role !== 'parent') return []
+  const raw = assignments.find((a) => a.id === auth.active.id) || auth.active
+  return (raw.childIds || []).map((id) => ({ id, name: persons.find((p) => p.id === id)?.firstName || 'ابني', classId: assignments.find((a) => a.personId === id && a.role === 'student')?.classId })).filter((k) => k.classId)
+})
+const child = ref(null)
+// التلميذ (أو ابن الولي): سنته معروفة، ولا يرى إلا الدروس المفتوحة له
+const studentClass = computed(() => (auth.role === 'student' ? auth.active.classId || auth.active.class?.id : child.value?.classId || null))
 const studentLevel = computed(() => classes.find((c) => c.id === studentClass.value)?.levelId)
 // المعلم والمحرر والإدارة يرون كل محتويات المكتبة، فيبلّغون عن أي محتوى فيها
 const levelOpts = computed(() => levels)
@@ -56,6 +67,7 @@ const lessonOpts = computed(() => lessons.filter((l) => l.subjectId === subject.
 const contentOpts = computed(() => all.value.filter((c) => (c.lessonId || c.lesson?.id) === lesson.value?.id))
 const countFor = (lid) => all.value.filter((c) => (c.lessonId || c.lesson?.id) === lid).length
 const crumbs = computed(() => [
+  ...(kids.value.length > 1 ? [{ step: 'child', label: child.value?.name || 'الابن' }] : []),
   ...(studentLevel.value ? [] : [{ step: 'level', label: level.value?.name || 'السنة' }]),
   ...(level.value ? [{ step: 'subject', label: subject.value?.name || 'المادة' }] : []),
   ...(subject.value ? [{ step: 'lesson', label: lesson.value?.title || 'الدرس' }] : []),
@@ -70,14 +82,26 @@ async function pickLevel(l) {
 }
 function pickSubject(s) { subject.value = s; lesson.value = null; emit('update:modelValue', null); step.value = 'lesson' }
 function pickLesson(l) { lesson.value = l; emit('update:modelValue', null); step.value = 'content' }
+function pickChild(k) {
+  child.value = k
+  pickLevel(levels.find((l) => l.id === studentLevel.value))
+}
 function back(s) {
+  if (s === 'child') { child.value = null; level.value = subject.value = lesson.value = null; step.value = 'child'; emit('update:modelValue', null); return }
   step.value = s
   if (s === 'level') { level.value = subject.value = lesson.value = null }
   if (s === 'subject') { subject.value = lesson.value = null }
   if (s === 'lesson') lesson.value = null
   emit('update:modelValue', null)
 }
-onMounted(() => { if (studentLevel.value) pickLevel(levels.find((l) => l.id === studentLevel.value)) })
+onMounted(() => {
+  if (auth.role === 'parent') {
+    if (kids.value.length === 1) pickChild(kids.value[0])
+    else step.value = 'child'
+    return
+  }
+  if (studentLevel.value) pickLevel(levels.find((l) => l.id === studentLevel.value))
+})
 </script>
 
 <style scoped>
