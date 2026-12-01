@@ -78,7 +78,7 @@ export default {
     title: 'Signalements et suggestions', newTab: 'Nouveau', mineTab: 'Mes signalements', type: 'Type',
     subject: 'Titre', description: 'Description', attach: 'Joindre un fichier', submit: 'Envoyer',
     sent: 'Signalement envoyé, merci', empty: 'Aucun signalement',
-    types: { content: 'Contenu', technical: 'Panne technique', suggestion: 'Suggestion' },
+    types: { content: 'Contenu', technical: 'Panne technique', suggestion: 'Suggestion / préoccupation' },
     status: { new: 'Nouveau', in_progress: 'En cours', done: 'Traité' }
   },
   placeholder: {

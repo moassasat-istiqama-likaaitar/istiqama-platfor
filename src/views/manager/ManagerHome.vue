@@ -8,6 +8,7 @@
       { label: 'المعلمون', value: d.counts.teachers, icon: 'pi pi-user', tone: 'purple', to: '/app/teachers' },
       { label: 'الأقسام', value: d.counts.classes, icon: 'pi pi-th-large', tone: 'blue', to: '/app/school-classes' },
       { label: 'أوراق دخول لم تُطبع', value: toPrint, icon: 'pi pi-id-card', tone: toPrint ? 'amber' : 'green', to: '/app/login-sheets' },
+      { label: 'طلبات التسجيل', value: pendingCount(auth.active.school.id), icon: 'pi pi-user-plus', tone: pendingCount(auth.active.school.id) ? 'amber' : 'green', to: '/app/registrations' },
       { label: 'ملفات للمصادقة', value: d.uploadsPending, icon: 'pi pi-check-square', tone: d.uploadsPending ? 'amber' : 'green', to: '/app/teacher-files-review' }
     ]" />
     <div class="g">
@@ -40,6 +41,7 @@ import { useAuthStore } from '@/stores/auth'
 import { useBrandStore } from '@/stores/brand'
 import { schoolOverview } from '@/api/school'
 import { sheetsSummary } from '@/api/credentials'
+import { pendingCount } from '@/api/registrations'
 // حسابات أُنشئت ولم تُطبع ورقة دخولها بعد (كل حساب يُنشأ مفعّلاً، ويصل صاحبَه بورقة الدخول)
 const toPrint = ref(0)
 

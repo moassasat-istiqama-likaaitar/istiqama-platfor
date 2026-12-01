@@ -13,7 +13,7 @@ export default {
   menu: {
     teaching: 'أقسامي', 'my-library': 'مكتبة القسم',
     home: 'الرئيسية', users: 'المستخدمون', 'users-list': 'قائمة المستخدمين', 'users-import': 'الاستيراد الجماعي',
-    'users-duplicates': 'الحسابات المكررة', 'activity-log': 'سجل العمليات', 'reports-contributors': 'المساهمون في المكتبة', 'reports-ratings': 'تقديرات المحتوى', 'reports-activity': 'نشاط التلاميذ', 'reports-teachers': 'نشاط المعلمين', notices: 'الإعلانات', library: 'المكتبة', content: 'المحتوى', review: 'المراجعة والمصادقة', banks: 'بنوك التقييم', production: 'إنتاجي',
+    'users-duplicates': 'الحسابات المكررة', 'activity-log': 'سجل العمليات', 'registrations': 'طلبات التسجيل', 'class-preview': 'معاينة القسم', 'reports-contributors': 'المساهمون في المكتبة', 'reports-ratings': 'تقديرات المحتوى', 'reports-activity': 'نشاط التلاميذ', 'reports-teachers': 'نشاط المعلمين', notices: 'الإعلانات', library: 'المكتبة', content: 'المحتوى', review: 'المراجعة والمصادقة', banks: 'بنوك التقييم', production: 'إنتاجي',
     'library-manage': 'المكتبة المركزية', 'lesson-opening': 'فتح الدروس', 'activities-review': 'مراجعة الواجبات والتقييمات', 'library-review': 'مراجعة المحتوى', activities: 'بنك الواجبات والتقييمات',
     'activities-group': 'الواجبات والتقييمات', reports: 'التقارير', 'reports-general': 'تقارير عامة',
     'reports-schools': 'أداء المدارس', 'reports-files': 'إحصائيات المحتوى', 'reports-engagement': 'جودة التفاعل',
@@ -79,7 +79,7 @@ export default {
     title: 'البلاغات والمقترحات', newTab: 'بلاغ أو مقترح جديد', mineTab: 'بلاغاتي', type: 'النوع',
     subject: 'العنوان', description: 'الوصف', attach: 'إرفاق صورة أو ملف', submit: 'إرسال',
     sent: 'تم إرسال بلاغك، شكراً لك', empty: 'لم ترسل أي بلاغ بعد',
-    types: { content: 'حول المحتوى', technical: 'عطل تقني', suggestion: 'مقترح' },
+    types: { content: 'حول المحتوى', technical: 'عطل تقني', suggestion: 'مقترح / انشغال' },
     status: { new: 'جديد', in_progress: 'قيد المعالجة', done: 'منجز' }
   },
   placeholder: {

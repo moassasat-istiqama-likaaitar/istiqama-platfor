@@ -1,3 +1,4 @@
+import { pendingByUsername } from './registrations'
 import { respond, ApiError } from './client'
 import { persons, assignments, schools, classes, levels } from '@/mock/db'
 import { tempOf, clearTemp, markLogin, setOwnPassword } from './credentials'
@@ -51,6 +52,7 @@ export function login(loginValue, password) {
     const key = String(loginValue || '').trim().toLowerCase()
     const person = persons.find((p) => p.username.toLowerCase() === key || (p.email && p.email.toLowerCase() === key))
     const temp = person && tempOf(person.id)
+    if (!person && pendingByUsername(key)) throw new ApiError('pending', 'طلب تسجيلك قيد المراجعة لدى إدارة المدرسة، وسيعمل حسابك فور قبوله')
     if (!person || (person.password !== password && temp !== password)) throw new ApiError('invalid_credentials', 'بيانات الدخول غير صحيحة')
     if (person.status !== 'active') throw new ApiError('inactive', 'الحساب غير مفعّل')
     if (!temp) markLogin(person.id)

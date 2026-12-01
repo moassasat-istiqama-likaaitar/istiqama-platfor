@@ -36,7 +36,7 @@
         <section v-if="r.byClass.length > 1" class="panel mb"><h3>نسبة النشاط حسب القسم</h3><BarList :rows="r.byClass" :max="100" suffix="%" :warn-below="50" /></section>
         <RecordTable :rows="r.students" :columns="studentActCols" :search-keys="['name']" :filters="[{ key: 'className', label: 'القسم', options: opts(r.students, 'className') }, { key: 'activeLabel', label: 'الحالة', options: [{ label: 'نشط', value: 'نشط' }, { label: 'غير نشط', value: 'غير نشط' }] }]" unit="تلميذ" :row-class="(x) => (x.active ? '' : 'row-risk')" />
       </template>
-      <p class="muted note"><i class="pi pi-info-circle" /> التلميذ النشط: دخل المنصة خلال آخر 7 أيام.</p>
+      <p class="muted note"><i class="pi pi-info-circle" /> التلميذ النشط: قام بتفاعل تعليمي واحد على الأقل خلال آخر 7 أيام (أتمّ درساً، أو سلّم واجباً أو تقييماً، أو شاهد محتوى، أو علّق). مجرد الدخول لا يكفي.</p>
     </template>
 
     <!-- نشاط المعلمين -->
@@ -59,7 +59,7 @@
         { label: 'العناصر المقدَّرة', value: r.totals.items, icon: 'pi pi-book' },
         { label: 'عدد التقديرات', value: r.totals.ratings, icon: 'pi pi-star', tone: 'amber' },
         { label: 'متوسط تقدير التلاميذ', value: r.totals.students ?? '—', icon: 'pi pi-users', tone: 'green', hint: 'الاستفادة، على 5' },
-        { label: 'متوسط تقدير المعلمين', value: r.totals.teachers ?? '—', icon: 'pi pi-graduation-cap', tone: 'purple', hint: 'التصميم، على 5' }
+        { label: 'متوسط تقدير المعلمين', value: r.totals.teachers ?? '—', icon: 'pi pi-graduation-cap', tone: 'purple', hint: 'متوسط معاييرهم، على 5' }
       ]" />
       <RecordTable v-if="r.low.length" :rows="r.low" :columns="ratingCols" unit="عنصر" class="mb" :page-size="10">
         <template #toolbar><b class="lowt"><i class="pi pi-exclamation-triangle" /> الأقل تقديراً (أقل من 3) — للمراجعة</b></template>
@@ -95,9 +95,9 @@ const opts = (rows, k) => [...new Set(rows.map((x) => x[k]))].filter(Boolean).ma
 const schoolContribCols = [{ field: 'school', label: 'المدرسة' }, { field: 'contributors', label: 'المساهمون' }, { field: 'teachers', label: 'معلمو المدرسة' }, { field: 'share', label: 'نسبة المساهمين %' }, { field: 'sent', label: 'المُرسَل' }, { field: 'approved', label: 'المعتمد' }]
 const teacherContribCols = [{ field: 'name', label: 'المعلم' }, { field: 'school', label: 'المدرسة' }, { field: 'contents', label: 'محتوى' }, { field: 'activities', label: 'واجبات وتقييمات' }, { field: 'sent', label: 'المجموع' }, { field: 'approved', label: 'المعتمد' }, { field: 'rate', label: 'نسبة الاعتماد %' }]
 const schoolActCols = [{ field: 'school', label: 'المدرسة' }, { field: 'students', label: 'التلاميذ' }, { field: 'active', label: 'النشطون' }, { field: 'rate', label: 'نسبة النشاط %' }, { field: 'minutes', label: 'دقائق/أسبوع' }]
-const studentActCols = [{ field: 'name', label: 'التلميذ', type: 'person', sub: 'className' }, { field: 'activeLabel', label: 'الحالة' }, { field: 'seen', label: 'آخر دخول' }, { field: 'minutesWeek', label: 'دقائق/أسبوع' }, { field: 'progress', label: 'التقدّم', type: 'progress' }]
+const studentActCols = [{ field: 'name', label: 'التلميذ', type: 'person', sub: 'className' }, { field: 'activeLabel', label: 'الحالة' }, { field: 'seen', label: 'آخر تفاعل' }, { field: 'minutesWeek', label: 'دقائق/أسبوع' }, { field: 'progress', label: 'التقدّم', type: 'progress' }]
 const teacherActCols = [{ field: 'name', label: 'المعلم' }, { field: 'school', label: 'المدرسة' }, { field: 'days', label: 'أيام النشاط (7)' }, { field: 'seen', label: 'آخر نشاط' }, { field: 'uploads', label: 'رفع للمكتبة' }, { field: 'graded', label: 'تصحيحات' }, { field: 'classes', label: 'الأقسام' }]
-const ratingCols = [{ field: 'title', label: 'العنصر' }, { field: 'kindLabel', label: 'النوع' }, { field: 'subject', label: 'المادة' }, { field: 'authorName', label: 'المؤلف' }, { field: 'students', label: 'التلاميذ /5' }, { field: 'studentsCount', label: 'عدد' }, { field: 'teachers', label: 'المعلمون /5' }, { field: 'teachersCount', label: 'عدد' }]
+const ratingCols = [{ field: 'title', label: 'العنصر' }, { field: 'kindLabel', label: 'النوع' }, { field: 'subject', label: 'المادة' }, { field: 'students', label: 'استفادة التلاميذ /5' }, { field: 'studentsCount', label: 'عدد' }, { field: 'explain', label: 'الشرح (المعلمون)' }, { field: 'design', label: 'الجاذبية والتصميم' }, { field: 'importance', label: 'أهمية التقييم' }, { field: 'teachersCount', label: 'عدد المعلمين' }]
 const seen = (d) => (d === 0 ? 'اليوم' : d === 1 ? 'أمس' : `منذ ${d} أيام`)
 
 const r = ref(null)

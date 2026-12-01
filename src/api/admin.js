@@ -34,8 +34,9 @@ export function savePlatform(patch, role) {
 export function listSchools() {
   return respond(() => schools.map((s) => {
     const studs = assignments.filter((a) => a.role === 'student' && a.schoolId === s.id).length
-    const mgr = assignments.find((a) => a.role === 'school_manager' && a.schoolId === s.id)
-    return { ...s, students: studs, classes: classes.filter((c) => c.schoolId === s.id).length, manager: mgr ? fullName(personOf(mgr.personId)) : '—', genderLabel: { mixed: 'مختلطة', male: 'ذكور', female: 'إناث' }[s.gender], loginUrl: `#/s/${s.slug}` }
+    // يمكن أن يكون للمدرسة أكثر من مدير، بالصلاحيات نفسها
+    const mgrs = assignments.filter((a) => a.role === 'school_manager' && a.schoolId === s.id)
+    return { ...s, students: studs, classes: classes.filter((c) => c.schoolId === s.id).length, manager: mgrs.length ? mgrs.map((m) => fullName(personOf(m.personId))).join('، ') : '—', genderLabel: { mixed: 'مختلطة', male: 'ذكور', female: 'إناث' }[s.gender], loginUrl: `#/s/${s.slug}` }
   }))
 }
 export function saveSchool(data) {

@@ -81,26 +81,20 @@
           <span>{{ t('messages.as') }}</span>
           <Select v-model="compose.assignmentId" :options="myAssignments" option-label="label" option-value="value" fluid @change="loadContacts" />
         </label>
-        <label class="field">
+        <!-- المستقبِلون: المنصب أولاً، ثم أشخاصه (مع بحث وتحديد الكل). كل مستقبل يتلقى رسالة فردية مستقلة -->
+        <div class="field">
           <span>{{ t('messages.to') }}</span>
-          <Select
-            v-model="compose.to"
-            :options="compose.contacts"
-            option-label="name"
-            option-value="personId"
-            filter
-            fluid
-            :empty-message="t('messages.noContacts')"
-            :loading="compose.loading"
-          >
+          <div class="to-grid">
+            <Select v-model="compose.role" :options="roleGroups" option-label="label" option-value="value" placeholder="المنصب" fluid :loading="compose.loading" />
+            <Select v-if="detailOpts.length > 1" v-model="compose.detail" :options="detailOpts" option-label="label" option-value="value" placeholder="كل الأقسام" show-clear fluid />
+          </div>
+          <MultiSelect v-if="compose.role" v-model="compose.to" :options="roleContacts" option-label="name" option-value="personId" filter display="chip" :max-selected-labels="99" placeholder="اختر الأشخاص" fluid :empty-message="t('messages.noContacts')" :select-all="true">
             <template #option="{ option }">
-              <div class="contact-opt">
-                <strong>{{ option.name }}</strong>
-                <small>{{ t(`roles.${option.role}`) }}<template v-if="option.detail"> · {{ option.detail }}</template></small>
-              </div>
+              <div class="contact-opt"><strong>{{ option.name }}</strong><small v-if="option.detail">{{ option.detail }}</small></div>
             </template>
-          </Select>
-        </label>
+          </MultiSelect>
+          <small v-if="compose.to.length > 1" class="muted"><i class="pi pi-info-circle" /> تصل كل واحد منهم رسالة فردية، ويردّ عليك وحدك.</small>
+        </div>
         <label class="field">
           <span>{{ t('messages.subject') }}</span>
           <InputText v-model="compose.subject" fluid />
@@ -129,6 +123,7 @@ import InputText from 'primevue/inputtext'
 import Textarea from 'primevue/textarea'
 import Select from 'primevue/select'
 import Dialog from 'primevue/dialog'
+import MultiSelect from 'primevue/multiselect'
 import IconField from 'primevue/iconfield'
 import InputIcon from 'primevue/inputicon'
 import PageHeader from '@/components/PageHeader.vue'
@@ -217,30 +212,51 @@ async function send() {
 }
 
 // ——— رسالة جديدة ———
-const compose = reactive({ open: false, assignmentId: null, to: null, subject: '', body: '', contacts: [], loading: false, sending: false })
+const compose = reactive({ open: false, assignmentId: null, role: null, detail: null, to: [], subject: '', body: '', contacts: [], loading: false, sending: false })
 const myAssignments = computed(() => auth.assignments.map((a) => ({ value: a.id, label: label.full(a) })))
-const canStart = computed(() => compose.to && compose.subject.trim() && compose.body.trim())
+const canStart = computed(() => compose.to.length && compose.subject.trim() && compose.body.trim())
+const ROLE_PLURAL = { teacher: 'المعلمون', parent: 'الأولياء', student: 'التلاميذ', school_manager: 'مدراء المدارس', editor: 'المحررون', admin: 'الإدارة العامة', super_admin: 'الإدارة العامة', support: 'الدعم الفني' }
+const roleKey = (r) => (r === 'super_admin' ? 'admin' : r)
+// المناصب المتاحة حسب مصفوفة المراسلة (من جهات الاتصال المسموح بها)
+const roleGroups = computed(() => [...new Set(compose.contacts.map((c) => roleKey(c.role)))].map((r) => ({ value: r, label: `${ROLE_PLURAL[r] || r} (${compose.contacts.filter((c) => roleKey(c.role) === r).length})` })))
+const detailOpts = computed(() => [...new Set(compose.contacts.filter((c) => roleKey(c.role) === compose.role).map((c) => c.detail).filter(Boolean))].map((d) => ({ label: d, value: d })))
+// المختارون يبقون محددين عند تبديل المنصب، فيمكن الجمع بين معلمين وأولياء في إرسال واحد
+const roleContacts = computed(() => {
+  const inRole = compose.contacts.filter((c) => roleKey(c.role) === compose.role && (!compose.detail || c.detail === compose.detail))
+  const picked = compose.contacts.filter((c) => compose.to.includes(c.personId) && !inRole.includes(c))
+  return [...inRole, ...picked]
+})
+watch(() => compose.role, () => (compose.detail = null))
 
 async function openCompose(preset = {}) {
-  Object.assign(compose, { open: true, assignmentId: auth.activeAssignmentId, to: null, subject: '', body: '' })
+  Object.assign(compose, { open: true, assignmentId: auth.activeAssignmentId, role: null, detail: null, to: [], subject: '', body: '' })
   await loadContacts()
-  if (preset.to) Object.assign(compose, { to: preset.to, subject: preset.subject || '' })
+  if (preset.to) {
+    const c = compose.contacts.find((x) => x.personId === preset.to)
+    Object.assign(compose, { role: c ? roleKey(c.role) : null, subject: preset.subject || '' })
+    await nextTick()
+    compose.to = [preset.to]
+  }
 }
 // فتح رسالة جديدة مباشرة من شاشة أخرى: #/app/messages?to=<personId>&subject=...
 if (route.query.to) openCompose({ to: route.query.to, subject: route.query.subject })
 async function loadContacts() {
   compose.loading = true
-  compose.to = null
+  compose.to = []
+  compose.role = null
   compose.contacts = await messagesApi.contacts(compose.assignmentId)
   compose.loading = false
 }
 async function start() {
   compose.sending = true
   try {
-    const c = await messagesApi.startConversation(auth.person.id, compose.assignmentId, compose.to, compose.subject.trim(), compose.body.trim())
+    // رسائل فردية: محادثة مستقلة لكل مستقبل
+    const sent = []
+    for (const to of compose.to) sent.push(await messagesApi.startConversation(auth.person.id, compose.assignmentId, to, compose.subject.trim(), compose.body.trim()))
     await inbox.refreshConversations(auth.person.id)
     compose.open = false
-    openThread(c.id)
+    if (sent.length === 1) openThread(sent[0].id)
+    else toast.add({ severity: 'success', summary: `أُرسلت إلى ${sent.length} أشخاص`, detail: 'كل واحد في محادثة مستقلة', life: 3000 })
   } catch (e) {
     toast.add({ severity: 'error', summary: e.message, life: 3000 })
   } finally {
@@ -250,6 +266,7 @@ async function start() {
 </script>
 
 <style scoped>
+.to-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(160px, 100%), 1fr)); gap: 0.5rem; margin-bottom: 0.5rem; }
 .seasons { display: flex; gap: 0.35rem; margin: 0.5rem 0; flex-wrap: wrap; }
 .ro { margin: 0; padding: 0.8rem 1rem; background: var(--bg); border-top: 1px solid var(--line); font-size: 0.86rem; color: var(--p-text-muted-color); }
 .mail {

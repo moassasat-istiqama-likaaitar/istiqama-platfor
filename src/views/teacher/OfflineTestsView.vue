@@ -1,12 +1,33 @@
 <template>
   <!-- TE17: بنك الاختبارات الحضورية — أفكار للمعلمين فقط: وثيقة الاختبار + الحلول + سلّم التنقيط.
-       تُنشر مباشرة دون مصادقة، لا تُدرج في الأقسام، ولا يراها التلميذ ولا الولي. يراها معلمو المستوى نفسه. -->
+       يقبلها المحرر وحده قبل ظهورها (لا تمرّ بالمدير)، لا تُدرج في الأقسام، ولا يراها التلميذ ولا الولي. يراها معلمو المستوى نفسه. -->
   <div>
     <PageHeader title="بنك الاختبارات الحضورية" subtitle="بنك يستلهم منه معلمو المستوى: كل معلم يرفع اختباره مع الحلول وسلّم التنقيط. للمعلمين فقط — لا يصل التلاميذ ولا الأولياء." />
     <div class="tabs">
       <button type="button" class="pill" :class="{ 'is-active': tab === 'bank' }" @click="tab = 'bank'"><i class="pi pi-database" /> البنك <span class="pill__count">{{ list.length }}</span></button>
+      <button v-if="isEditor" type="button" class="pill" :class="{ 'is-active': tab === 'review' }" @click="tab = 'review'"><i class="pi pi-inbox" /> بانتظار قراري <span class="pill__count">{{ pending.length }}</span></button>
       <button type="button" class="pill" :class="{ 'is-active': tab === 'up' }" @click="tab = 'up'"><i class="pi pi-upload" /> رفع اختبار</button>
     </div>
+
+    <!-- المحرر: قبول أو رفض ما رفعه المعلمون -->
+    <template v-if="tab === 'review'">
+      <div class="grid">
+        <article v-for="t in pending" :key="t.id" class="card">
+          <header><span class="ic"><i class="pi pi-file" /></span><div><b>{{ t.title }}</b><small class="muted">{{ t.subjectName }} · {{ t.levelName }} · {{ t.authorName }}</small></div></header>
+          <div class="meta"><span>{{ t.kind }}</span><span>{{ t.season }}</span><span>السداسي {{ t.semester === 1 ? 'الأول' : 'الثاني' }}</span></div>
+          <ul class="files"><li><i class="pi pi-file-pdf" /> الاختبار <small class="muted">{{ t.files.test }}</small></li><li v-if="t.files.solution"><i class="pi pi-check-square" /> الحلول</li><li v-if="t.files.grading"><i class="pi pi-list" /> سلّم التنقيط</li></ul>
+          <footer><span /><span>
+            <Button label="رفض" icon="pi pi-times" text size="small" severity="danger" @click="Object.assign(rej, { open: true, t, note: '' })" />
+            <Button label="قبول" icon="pi pi-check" size="small" @click="review(t, 'approved')" />
+          </span></footer>
+        </article>
+        <div v-if="!pending.length" class="panel empty">لا اختبارات تنتظر قرارك.</div>
+      </div>
+      <Dialog v-model:visible="rej.open" modal header="رفض الاختبار" :style="{ width: 'min(440px, 95vw)' }">
+        <label class="fl"><span>سبب الرفض *</span><Textarea v-model="rej.note" rows="3" auto-resize fluid /></label>
+        <template #footer><Button label="إلغاء" text severity="secondary" @click="rej.open = false" /><Button label="رفض" severity="danger" :disabled="!rej.note.trim()" @click="review(rej.t, 'rejected', rej.note)" /></template>
+      </Dialog>
+    </template>
 
     <template v-if="tab === 'bank'">
       <div class="fbar panel">
@@ -20,6 +41,7 @@
       <div class="grid">
         <article v-for="t in shown" :key="t.id" class="card" :class="{ hid: t.hidden }">
           <header><span class="ic"><i class="pi pi-file" /></span><div><b>{{ t.title }}</b><small class="muted">{{ t.subjectName }} · {{ t.levelName }}</small></div></header>
+          <p v-if="t.status !== 'approved'" class="st" :class="t.status"><i :class="t.status === 'pending' ? 'pi pi-clock' : 'pi pi-times-circle'" /> {{ t.status === 'pending' ? 'بانتظار قبول المحرر' : `مرفوض: ${t.reviewNote}` }}</p>
           <div class="meta"><span>{{ t.kind }}</span><span>{{ t.season }}</span><span>السداسي {{ t.semester === 1 ? 'الأول' : 'الثاني' }}</span></div>
           <ul class="files">
             <li><i class="pi pi-file-pdf" /> الاختبار <small class="muted">{{ t.files.test }}</small></li>
@@ -67,6 +89,7 @@ import { reactive, ref, computed, onMounted } from 'vue'
 import Button from 'primevue/button'
 import InputText from 'primevue/inputtext'
 import Textarea from 'primevue/textarea'
+import Dialog from 'primevue/dialog'
 import Select from 'primevue/select'
 import IconField from 'primevue/iconfield'
 import InputIcon from 'primevue/inputicon'
@@ -74,7 +97,8 @@ import { useToast } from 'primevue/usetoast'
 import PageHeader from '@/components/PageHeader.vue'
 import { useAuthStore } from '@/stores/auth'
 import { useCatalog } from '@/composables/useCatalog'
-import { offlineBank, uploadOfflineTest, removeOfflineTest, setOfflineHidden } from '@/api/teaching'
+import { offlineBank, uploadOfflineTest, removeOfflineTest, setOfflineHidden, reviewOfflineTest } from '@/api/teaching'
+import { fullName } from '@/api/people'
 import { semesterOf, SEMESTER_NAMES } from '@/api/admin'
 
 const auth = useAuthStore()
@@ -96,14 +120,26 @@ const f = reactive(blank())
 const busy = ref(false)
 const valid = computed(() => f.title.trim() && f.subjectId && f.files.test)
 const subjectNames = computed(() => [...new Set(list.value.map((t) => t.subjectName))].map((n) => ({ label: n, value: n })))
-const shown = computed(() => list.value.filter((t) => (!fl.level || t.levelId === fl.level) && (!fl.subject || t.subjectName === fl.subject) && (!fl.season || t.season === fl.season) && (!fl.semester || t.semester === fl.semester) && (!q.value || t.title.includes(q.value))))
-const load = async () => (list.value = await offlineBank({ levels: myLevels.value, curator: isEditor.value }))
+const pending = computed(() => list.value.filter((t) => t.status === 'pending'))
+const rej = reactive({ open: false, t: null, note: '' })
+const shown = computed(() => list.value.filter((t) => (!isEditor.value || t.status !== 'pending') && (!fl.level || t.levelId === fl.level) && (!fl.subject || t.subjectName === fl.subject) && (!fl.season || t.season === fl.season) && (!fl.semester || t.semester === fl.semester) && (!q.value || t.title.includes(q.value))))
+const load = async () => (list.value = await offlineBank({ levels: myLevels.value, curator: isEditor.value, me: auth.person.id }))
+async function review(t, decision, note = '') {
+  try {
+    await reviewOfflineTest(t.id, decision, note, fullName(auth.person), auth.role)
+    rej.open = false
+    toast.add({ severity: decision === 'approved' ? 'success' : 'info', summary: decision === 'approved' ? 'قُبل ونُشر في البنك' : 'رُفض وأُبلغ صاحبه', life: 2200 })
+    load()
+  } catch (e) {
+    toast.add({ severity: 'warn', summary: e.message, life: 2500 })
+  }
+}
 onMounted(load)
 async function send() {
   busy.value = true
   try {
-    await uploadOfflineTest(auth.person, JSON.parse(JSON.stringify(f)))
-    toast.add({ severity: 'success', summary: 'نُشر في البنك', detail: 'متاح لمعلمي المستوى، ويظهر في «محتواي وواجباتي وتقييماتي»', life: 2800 })
+    await uploadOfflineTest(auth.person, JSON.parse(JSON.stringify(f)), auth.role)
+    toast.add({ severity: 'success', summary: isEditor.value ? 'نُشر في البنك' : 'أُرسل إلى المحرر', detail: isEditor.value ? '' : 'يظهر لمعلمي المستوى بعد قبوله، وتتابع حالته في «محتواي وواجباتي وتقييماتي»', life: 3000 })
     Object.assign(f, blank())
     tab.value = 'bank'
     load()
@@ -125,6 +161,9 @@ async function del(t) {
 </script>
 
 <style scoped>
+.st { margin: 0.3rem 0; font-size: 0.82rem; display: flex; gap: 0.3rem; align-items: center; }
+.st.pending { color: #b45309; }
+.st.rejected { color: #b91c1c; }
 .tabs { display: flex; gap: 0.5rem; margin-bottom: 1rem; }
 .fbar { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .q { flex: 1; min-width: 200px; }

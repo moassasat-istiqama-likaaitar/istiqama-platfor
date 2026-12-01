@@ -4,7 +4,7 @@
     <PageHeader :title="scope === 'all' ? 'الأقسام في كل المدارس' : 'أقسام المدرسة'" subtitle="إنشاء الأقسام لكل مستوى، وإسناد المعلمين لكل قسم." />
     <RecordTable :rows="rows" :loading="loading" :columns="cols" :search-keys="['name', 'teachersLabel', 'schoolName']" :filters="filters" unit="قسم">
       <template #toolbar><Button v-if="scope === 'school'" label="قسم جديد" icon="pi pi-plus" size="small" @click="openForm()" /></template>
-      <template #actions="{ row }"><Button icon="pi pi-pencil" text rounded size="small" @click="openForm(row)" /></template>
+      <template #actions="{ row }"><Button v-if="scope === 'school'" icon="pi pi-eye" text rounded size="small" title="معاينة القسم (اطّلاع فقط)" @click="$router.push({ name: 'class-preview', query: { class: row.id } })" /><Button icon="pi pi-pencil" text rounded size="small" @click="openForm(row)" /></template>
     </RecordTable>
     <FormDialog v-model:visible="dlg" :title="edit ? `تعديل: ${edit.name}` : 'قسم جديد'" :fields="fields" :value="val" @save="save" />
   </div>

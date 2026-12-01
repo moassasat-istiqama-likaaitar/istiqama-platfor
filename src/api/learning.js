@@ -1,4 +1,7 @@
 import { setRatingSync } from './ratings'
+import { lessonThreadSync, insertCommentSync } from './discussion'
+/** النقاش شجرة؛ واجهات التلميذ تعرضه قائمة: الأصل ثم ردوده (مع إشارة «ردّ على») */
+const flatThread = (tree, me) => tree.flatMap((r) => [{ ...r, mine: r.authorId === me }, ...r.replies.map((x) => ({ ...x, mine: x.authorId === me, reply: true }))])
 import { respond, ApiError, newId } from './client'
 import { subjects, lessons, contents, activities } from '@/mock/content'
 import { progressOf, save, BADGES } from '@/mock/progress'
@@ -187,7 +190,8 @@ export function lesson(personId, lessonId) {
       // محتوى الدرس في قسم التلميذ: الأساسي + ما ربطه المعلم/المحرر + ما رفعه معلمه واعتُمد
       contents: classContentItems(classIdOf(personId)).filter((c) => c.lessonId === l.id).map((c) => ({ ...c, myRating: p.ratings[c.id] || 0 })),
       activities: studentActs(personId).filter((a) => a.lessonId === l.id).map((a) => activityView(a, p)),
-      comments: (p.comments[l.id] || []).concat(SAMPLE_COMMENTS(l)),
+      // نقاش القسم: يراه كل تلاميذ القسم، ويردّ فيه المعلم
+      comments: flatThread(lessonThreadSync(classIdOf(personId), l.id), personId),
       prev: siblings[idx - 1] ? { id: siblings[idx - 1].id, title: siblings[idx - 1].title } : null,
       next: siblings[idx + 1] ? { id: siblings[idx + 1].id, title: siblings[idx + 1].title } : null
     }
@@ -256,6 +260,8 @@ export function addComment(personId, lessonId, body) {
     const person = persons.find((x) => x.id === personId)
     const c = { id: newId('cm'), author: person ? person.firstName : 'أنا', role: 'student', mine: true, body, at: new Date().toISOString() }
     p.comments[lessonId] = [c, ...(p.comments[lessonId] || [])]
+    // يظهر لكل القسم في نقاش الدرس
+    insertCommentSync({ classId: classIdOf(personId), lessonId, authorId: personId, author: c.author, role: 'student', body, replyTo: null })
     const badges = checkBadges(p)
     save()
     return { comment: c, badges }
@@ -387,4 +393,46 @@ export function search(levelId, q, type) {
         return { id: c.id, title: c.title, type: c.type, classification: c.classification, lessonId: c.lessonId, lessonTitle: l?.title, subject: { name: sub.name, color: sub.color, art: sub.art, icon: sub.icon } }
       })
   }, 150)
+}
+
+/* ——— بطاقاتي الشهرية: أرشيف تحفيزي للتلميذ (لا للمعلم ولا للولي، فهؤلاء لهم التقارير) ——— */
+const MONTHS = ['جانفي', 'فيفري', 'مارس', 'أفريل', 'ماي', 'جوان', 'جويلية', 'أوت', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر']
+const h01 = (str) => { let h = 7; for (const ch of str) h = (h * 33 + ch.charCodeAt(0)) % 99991; return (h % 1000) / 1000 }
+/**
+ * GET /api/student/monthly-cards → بطاقة لكل شهر من بداية الموسم (سبتمبر) إلى الشهر الحالي:
+ * الدروس المنجزة، التقدّم التراكمي، أيام النشاط، المعدل، الشارات المكتسبة، وأبرز ما في الشهر.
+ * (تحسبها الخلفية من سجل النشاط؛ هنا بيانات تجريبية متّسقة مع تقدّم التلميذ الحالي)
+ */
+export function monthlyCards(personId, levelId) {
+  return respond(() => {
+    const p = progressOf(personId)
+    const now = new Date()
+    const start = new Date(now.getMonth() >= 8 ? now.getFullYear() : now.getFullYear() - 1, 8, 1)
+    const months = []
+    for (let d = new Date(start); d <= now; d = new Date(d.getFullYear(), d.getMonth() + 1, 1)) months.push(new Date(d))
+    const subs = subjects.filter((s) => s.levelId === levelId).map((s) => subjectSummary(s, p, personId))
+    const finalProgress = subs.length ? Math.round(subs.reduce((n, s) => n + s.progress, 0) / subs.length) : 0
+    const graded = Object.entries(p.submissions || {}).filter(([, x]) => x.status === 'graded')
+    const on20 = ([id, x]) => ((x.score ?? 0) / (findActivity(id)?.maxScore || 20)) * 20
+    const finalAvg = graded.length ? Math.round((graded.reduce((n, g) => n + on20(g), 0) / graded.length) * 10) / 10 : null
+    const badges = [...(p.badges || [])]
+    let prevAvg = null
+    return months.map((m, i) => {
+      const last = i === months.length - 1
+      const k = `${personId}-${m.getMonth()}`
+      const progress = last ? finalProgress : Math.round(finalProgress * ((i + 1) / months.length) * (0.85 + h01(k) * 0.15))
+      const avg = last ? finalAvg : finalAvg === null ? null : Math.max(5, Math.min(20, Math.round((finalAvg - 1.5 + h01(k + 'a') * 3) * 10) / 10))
+      const lessonsDone = last ? Math.max(1, Math.round(p.done.length / months.length)) : 2 + Math.round(h01(k + 'l') * 8)
+      const activeDays = Math.min(last ? now.getDate() : 30, 4 + Math.round(h01(k + 'd') * 16))
+      const earned = badges.filter((_, bi) => bi % months.length === i).map((id) => ({ id, ...(BADGES[id] || { name: id }) }))
+      const highlights = []
+      if (avg !== null && prevAvg !== null && avg - prevAvg >= 1) highlights.push(`تحسّن معدلك بـ ${Math.round((avg - prevAvg) * 10) / 10} نقطة`)
+      if (activeDays >= 15) highlights.push('شهر من المواظبة الرائعة')
+      if (earned.length) highlights.push(`كسبت ${earned.length === 1 ? 'شارة جديدة' : `${earned.length} شارات`}`)
+      if (!highlights.length) highlights.push(last ? 'الشهر لم ينتهِ بعد، واصل!' : 'خطوة جديدة في رحلتك')
+      const card = { key: `${m.getFullYear()}-${m.getMonth() + 1}`, label: `${MONTHS[m.getMonth()]} ${m.getFullYear()}`, month: MONTHS[m.getMonth()], current: last, progress, average: avg, lessonsDone, activeDays, badges: earned, highlights, delta: avg !== null && prevAvg !== null ? Math.round((avg - prevAvg) * 10) / 10 : null }
+      prevAvg = avg
+      return card
+    }).reverse()
+  })
 }

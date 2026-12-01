@@ -1,3 +1,4 @@
+import { addTicketFromReport } from './support'
 import { respond, newId, ApiError } from './client'
 import { reports } from '@/mock/db'
 
@@ -7,11 +8,14 @@ export function listMine(personId) {
 }
 
 /** POST /api/reports  { type, title, description, assignmentId } → report */
-export function create(personId, assignmentId, { type, title, description }) {
+/** POST /api/reports — البلاغ يصل جهته مباشرة (تقني ← الدعم، محتوى ← المحرر، مقترح أو انشغال ← الإدارة العامة) */
+export function create(personId, assignmentId, { type, kind, title, description }) {
   return respond(() => {
     if (!type || !title?.trim() || !description?.trim()) throw new ApiError('required', 'املأ كل الحقول المطلوبة')
-    const r = { id: newId('r'), personId, assignmentId, type, title: title.trim(), description: description.trim(), status: 'new', at: new Date().toISOString() }
+    if (type === 'suggestion' && !['suggestion', 'concern'].includes(kind)) throw new ApiError('required', 'اختر: مقترح أم انشغال')
+    const r = { id: newId('r'), personId, assignmentId, type, kind: type === 'suggestion' ? kind : null, title: title.trim(), description: description.trim(), status: 'new', at: new Date().toISOString() }
     reports.push(r)
+    addTicketFromReport(r)
     return r
   }, 400)
 }

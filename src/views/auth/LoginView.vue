@@ -73,6 +73,7 @@
           <Button type="submit" :label="t('auth.submit')" icon="pi pi-arrow-left flip" icon-pos="right" :loading="loading" fluid size="large" />
           <Button type="button" :label="t('auth.google')" icon="pi pi-google" severity="secondary" outlined fluid @click="google" />
         </form>
+        <p class="reg-link">ليس لديك حساب؟ <RouterLink :to="{ name: 'register' }">اطلب التسجيل</RouterLink> <small>(للأولياء، وللتلاميذ من المتوسط فما فوق)</small></p>
         <RouterLink v-if="sb" :to="{ name: 'login' }" class="other-school"><i class="pi pi-arrow-right flip" /> ليست مدرستك؟ الصفحة العامة للمؤسسة</RouterLink>
       </div>
 
@@ -215,6 +216,8 @@ function google() {
 </script>
 
 <style scoped>
+.reg-link { text-align: center; font-size: 0.9rem; margin: 0.9rem 0 0; }
+.reg-link small { display: block; color: var(--p-text-muted-color); font-size: 0.78rem; }
 .login { flex: 1; display: grid; grid-template-columns: 1.05fr 1fr; min-height: 100vh; }
 
 /* اللوحة الترحيبية */

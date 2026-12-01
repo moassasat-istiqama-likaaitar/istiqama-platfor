@@ -27,6 +27,11 @@
                 </button>
               </div>
             </div>
+            <div v-if="form.type === 'suggestion'" class="field">
+              <span>هل هو مقترح أم انشغال؟ *</span>
+              <SelectButton v-model="form.kind" :options="[{ label: 'مقترح', value: 'suggestion' }, { label: 'انشغال', value: 'concern' }]" option-label="label" option-value="value" />
+              <small class="muted">مقترح: فكرة لتطوير المنصة · انشغال: أمر يقلقك وتريد أن تعرفه الإدارة. يصل الإدارة العامة.</small>
+            </div>
             <label class="field">
               <span>{{ t('feedback.subject') }}</span>
               <InputText v-model="form.title" fluid />
@@ -50,7 +55,7 @@
                   <Tag :value="t(`feedback.status.${r.status}`)" :severity="statusSeverity[r.status]" rounded />
                 </div>
                 <p>{{ r.description }}</p>
-                <small>{{ t(`feedback.types.${r.type}`) }} · {{ gregorian(r.at, locale) }}</small>
+                <small>{{ r.kind ? (r.kind === 'concern' ? 'انشغال' : 'مقترح') : t(`feedback.types.${r.type}`) }} · {{ gregorian(r.at, locale) }}</small>
               </div>
             </article>
           </div>
@@ -62,6 +67,7 @@
 </template>
 
 <script setup>
+import SelectButton from 'primevue/selectbutton'
 import { ref, reactive, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useToast } from 'primevue/usetoast'
@@ -89,7 +95,7 @@ const tab = ref('new')
 const mine = ref([])
 const saving = ref(false)
 const error = ref('')
-const form = reactive({ type: 'technical', title: '', description: '' })
+const form = reactive({ type: 'technical', kind: null, title: '', description: '' })
 
 const types = [
   { value: 'content', icon: 'pi pi-book' },
@@ -110,7 +116,7 @@ async function submit() {
   try {
     await reportsApi.create(auth.person.id, auth.activeAssignmentId, form)
     toast.add({ severity: 'success', summary: t('feedback.sent'), life: 2500 })
-    Object.assign(form, { title: '', description: '' })
+    Object.assign(form, { kind: null, title: '', description: '' })
     await load()
     tab.value = 'mine'
   } catch (e) {

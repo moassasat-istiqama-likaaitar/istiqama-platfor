@@ -3,7 +3,7 @@
   <div>
     <PageHeader :title="scope === 'all' ? 'الإعلانات العامة' : 'إعلانات المدرسة'" :subtitle="scope === 'all' ? 'إعلانات تصل كل المدارس أو مدارس محددة.' : 'أرسل إعلاناً لفئة من مدرستك. يصل كإشعار في الجرس ويظهر في رئيسية المعنيين.'" />
     <div class="nt">
-      <form class="panel nt__form" @submit.prevent="send">
+      <form class="panel nt__form" @submit.prevent="askSend">
         <label class="fl"><span>العنوان *</span><InputText v-model="f.title" fluid /></label>
         <label class="fl"><span>النص *</span><Textarea v-model="f.body" rows="5" auto-resize fluid /></label>
         <div class="fl"><span>الفئة المستهدفة *</span>
@@ -14,7 +14,7 @@
         <label class="fl"><span>جدولة الإرسال (اختياري)</span><InputText v-model="f.schedule" type="datetime-local" fluid /></label>
         <div class="foot">
           <span class="muted"><i class="pi pi-users" /> يصل إلى نحو <b>{{ reach }}</b> شخص</span>
-          <Button type="submit" :label="f.schedule ? 'جدولة' : 'إرسال الآن'" icon="pi pi-send" :loading="busy" />
+          <Button type="submit" label="مراجعة قبل الإرسال" icon="pi pi-eye" :loading="busy" />
         </div>
       </form>
       <section>
@@ -28,12 +28,27 @@
         <p v-if="!list.length" class="muted">لا إعلانات بعد.</p>
       </section>
     </div>
+    <Dialog v-model:visible="confirmOpen" modal header="تأكيد إرسال الإعلان" :style="{ width: 'min(520px, 95vw)' }">
+      <div class="cf">
+        <h4>{{ f.title }}</h4>
+        <p class="cf__body">{{ f.body }}</p>
+        <dl>
+          <dt>إلى</dt><dd>{{ f.audience.map((a) => AUD.find((x) => x.value === a)?.label).join('، ') }}</dd>
+          <dt>{{ scope === 'school' ? 'الأقسام' : 'المدارس' }}</dt><dd>{{ scopeLabel }}</dd>
+          <dt>عدد المستلمين</dt><dd>نحو <b>{{ reach }}</b> شخص</dd>
+          <dt>الموعد</dt><dd>{{ f.schedule ? new Date(f.schedule).toLocaleString('ar-DZ', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }) : 'فوراً' }}</dd>
+        </dl>
+        <p class="muted small"><i class="pi pi-info-circle" /> يصل الإعلان إلى رمز الإعلانات عند كل المستلمين في موعده. راجع النص جيداً قبل التأكيد.</p>
+      </div>
+      <template #footer><Button label="رجوع للتعديل" text severity="secondary" @click="confirmOpen = false" /><Button :label="f.schedule ? 'تأكيد الجدولة' : 'تأكيد الإرسال'" icon="pi pi-send" @click="send" /></template>
+    </Dialog>
   </div>
 </template>
 
 <script setup>
 import { reactive, ref, computed, onMounted } from 'vue'
 import Button from 'primevue/button'
+import Dialog from 'primevue/dialog'
 import InputText from 'primevue/inputtext'
 import Textarea from 'primevue/textarea'
 import Checkbox from 'primevue/checkbox'
@@ -59,7 +74,17 @@ const classOpts = computed(() => cat.classOptions().filter((c) => cat.classes.fi
 const reach = computed(() => (props.scope === 'school' ? estimateReach(sid.value, f.audience, f.classIds) : (f.schoolIds.length ? f.schoolIds : cat.schools.map((s) => s.id)).reduce((n, id) => n + estimateReach(id, f.audience, []), 0)))
 const load = async () => (list.value = await listNotices(sid.value))
 onMounted(load)
+// مراجعة وتأكيد قبل الإرسال: لا يُرسل الإعلان بمجرد الضغط
+const confirmOpen = ref(false)
+const scopeLabel = computed(() => props.scope === 'school'
+  ? (f.classIds.length ? classOpts.value.filter((c) => f.classIds.includes(c.value)).map((c) => c.label).join('، ') : 'كل المدرسة')
+  : (f.schoolIds.length ? cat.schoolOptions.filter((s) => f.schoolIds.includes(s.value)).map((s) => s.label).join('، ') : 'كل المدارس'))
+function askSend() {
+  if (!f.title.trim() || !f.body.trim() || !f.audience.length) return toast.add({ severity: 'warn', summary: 'العنوان والنص والفئة المستهدفة إجبارية', life: 2500 })
+  confirmOpen.value = true
+}
 async function send() {
+  confirmOpen.value = false
   busy.value = true
   try {
     await createNotice(sid.value, auth.person, { ...f })
@@ -79,6 +104,12 @@ async function del(n) {
 </script>
 
 <style scoped>
+.cf h4 { margin: 0 0 0.4rem; }
+.cf__body { white-space: pre-line; background: var(--bg); border-radius: 10px; padding: 0.6rem 0.8rem; margin: 0 0 0.8rem; max-height: 180px; overflow: auto; }
+.cf dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.35rem 0.8rem; margin: 0 0 0.6rem; }
+.cf dt { color: var(--muted); }
+.cf dd { margin: 0; }
+.small { font-size: 0.84rem; }
 .nt { display: grid; grid-template-columns: 1.2fr 1fr; gap: 1rem; align-items: start; }
 .nt__form { display: flex; flex-direction: column; gap: 0.9rem; }
 .fl { display: flex; flex-direction: column; gap: 0.35rem; }

@@ -14,6 +14,7 @@ const routes = [
       { path: 'login', name: 'login', component: () => import('@/views/auth/LoginView.vue'), meta: { guest: true } },
       // صفحة دخول خاصة بكل مدرسة: #/s/nour
       { path: 's/:slug', name: 'school-login', component: () => import('@/views/auth/LoginView.vue'), meta: { guest: true } },
+      { path: 'register', name: 'register', component: () => import('@/views/auth/RegisterView.vue'), meta: { guest: true } },
       { path: 'forgot-password', name: 'forgot', component: () => import('@/views/auth/ForgotPasswordView.vue'), meta: { guest: true } },
       { path: 'choose-role', name: 'choose-role', component: () => import('@/views/auth/ChooseRoleView.vue'), meta: { auth: true, noRole: true } }
     ]
@@ -43,6 +44,7 @@ const routes = [
       { path: 'child-report', name: 'child-report', component: () => import('@/views/parent/ChildReportView.vue'), meta: { roles: ['parent'] } },
       // ——— فضاء المعلم ———
       { path: 'my-classes', name: 'my-classes', component: () => import('@/views/teacher/MyClassesView.vue'), meta: { roles: ['teacher', 'editor'] } },
+      { path: 'class-preview', name: 'class-preview', component: () => import('@/views/teacher/ClassPreviewView.vue'), meta: { roles: ['teacher', 'editor', 'school_manager'] } },
       { path: 'class-library', name: 'class-library', component: () => import('@/views/teacher/ClassLibraryView.vue'), meta: { roles: ['teacher', 'editor'] } },
       { path: 'submissions', name: 'submissions', component: () => import('@/views/teacher/SubmissionsView.vue'), meta: { roles: ['teacher', 'editor'] } },
       { path: 'upload-content', name: 'upload-content', component: () => import('@/views/teacher/UploadContentView.vue'), meta: { roles: ['teacher', 'editor'] } },
@@ -61,6 +63,7 @@ const routes = [
       { path: 'students', name: 'students', component: () => import('@/views/users/UsersView.vue'), props: { role: 'student', title: 'التلاميذ', subtitle: 'تلاميذ المدرسة وتقدّمهم ومعدلاتهم.' }, meta: { roles: ['school_manager'] } },
       { path: 'parents', name: 'parents', component: () => import('@/views/users/UsersView.vue'), props: { role: 'parent', title: 'الأولياء', subtitle: 'أولياء تلاميذ المدرسة وأبناؤهم.' }, meta: { roles: ['school_manager'] } },
       { path: 'login-sheets', name: 'login-sheets', component: () => import('@/views/manager/LoginSheetsView.vue'), meta: { roles: ['school_manager', 'super_admin', 'admin'] } },
+      { path: 'registrations', name: 'registrations', component: () => import('@/views/manager/RegistrationsView.vue'), meta: { roles: ['school_manager', 'admin', 'super_admin'] } },
       { path: 'school-classes', name: 'school-classes', component: () => import('@/views/manager/SchoolClassesView.vue'), meta: { roles: ['school_manager'] } },
       { path: 'teacher-files-review', name: 'teacher-files-review', component: () => import('@/views/manager/TeacherFilesReview.vue'), meta: { roles: ['school_manager'] } },
       { path: 'content-follow', name: 'content-follow', component: () => import('@/views/manager/ContentFollowView.vue'), meta: { roles: ['school_manager'] } },

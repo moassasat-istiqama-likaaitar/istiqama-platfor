@@ -1,5 +1,9 @@
 <template>
   <nav class="sidenav" :aria-label="t('layout.openMenu')">
+    <!-- المحرر: التبديل بين مساحة «التحرير» ومساحة «الأقسام» -->
+    <div v-if="auth.role === 'editor'" class="spaces" role="tablist">
+      <button v-for="sp in EDITOR_SPACES" :key="sp.value" type="button" role="tab" :aria-selected="space === sp.value" :class="{ on: space === sp.value }" @click="setSpace(sp.value)"><i :class="sp.icon" /> {{ sp.label }}</button>
+    </div>
     <template v-for="entry in menu" :key="entry.key">
       <div v-if="entry.children" class="sidenav__group">
         <button type="button" class="sidenav__link sidenav__group-btn" :aria-expanded="isOpen(entry)" @click="toggle(entry.key)">
@@ -29,10 +33,11 @@
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
-import { MENUS } from '@/config/menus'
+import { MENUS, EDITOR_SPACES, spaceOf } from '@/config/menus'
+import { storage } from '@/utils/storage'
 import { useAuthStore } from '@/stores/auth'
 
 defineEmits(['navigate'])
@@ -42,7 +47,20 @@ const auth = useAuthStore()
 const route = useRoute()
 const opened = ref(new Set())
 
-const menu = computed(() => MENUS[auth.role] || [])
+const space = ref(storage.get('ist.editorSpace') || 'edit')
+const setSpace = (v) => { space.value = v; storage.set('ist.editorSpace', v) }
+const entryPaths = (e) => (e.children ? e.children.map((c) => c.to) : [e.to])
+// فتح شاشة من المساحة الأخرى (برابط أو إشعار) يبدّل المساحة تلقائياً
+watch(() => route.path, (p) => {
+  if (auth.role !== 'editor') return
+  const hit = (MENUS.editor || []).find((e) => entryPaths(e).includes(p))
+  const sp = hit && spaceOf(hit)
+  if (sp && sp !== space.value) setSpace(sp)
+}, { immediate: true })
+const menu = computed(() => {
+  const all = MENUS[auth.role] || []
+  return auth.role === 'editor' ? all.filter((e) => { const sp = spaceOf(e); return !sp || sp === space.value }) : all
+})
 
 const containsActive = (entry) => entry.children.some((c) => route.path === c.to)
 const isOpen = (entry) => opened.value.has(entry.key) || containsActive(entry)
@@ -55,6 +73,9 @@ function toggle(key) {
 </script>
 
 <style scoped>
+.spaces { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; padding: 4px; margin-bottom: 0.6rem; background: var(--bg, #f1f5f9); border-radius: 12px; }
+.spaces button { border: 0; background: transparent; border-radius: 9px; padding: 0.45rem 0.3rem; font: inherit; font-size: 0.86rem; font-weight: 600; cursor: pointer; display: inline-flex; gap: 0.35rem; align-items: center; justify-content: center; color: var(--p-text-muted-color); white-space: nowrap; }
+.spaces button.on { background: var(--surface, #fff); color: var(--brand, var(--p-primary-color)); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12); }
 .sidenav { display: flex; flex-direction: column; gap: 2px; }
 .sidenav__link {
   display: flex;

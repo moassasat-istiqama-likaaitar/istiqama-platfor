@@ -94,3 +94,7 @@
 | `src/stores/` | الحالة المشتركة (Pinia): الدخول، الهوية، المنصة، التلميذ، الإشعارات، سياق الموسم (season) |
 | `src/utils/` | أدوات: التصحيح الآلي للأسئلة (quiz.js)، نموذج الاستيراد (importTemplate.js)، التواريخ... |
 | `src/i18n/` | النصوص بالعربية والفرنسية والإنجليزية |
+
+| طلب التسجيل (عام) | AU05 | `#/register` | `src/views/auth/RegisterView.vue` | زائر — ولي، أو تلميذ من المتوسط فما فوق |
+| طلبات التسجيل | SM13 | `#/app/registrations` | `src/views/manager/RegistrationsView.vue` | school_manager (مدرسته)، admin, super_admin |
+| معاينة القسم كتلميذ | TE20 | `#/app/class-preview` | `src/views/teacher/ClassPreviewView.vue` | teacher, editor (مع الرد على التعليقات)، school_manager (اطّلاع فقط على أقسام مدرسته) |

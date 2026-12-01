@@ -330,18 +330,32 @@ const OB_SEED = () => {
 const offlineBankCol = () => collection('offlineBank', OB_SEED)
 const decorateOB = (t) => ({ ...t, subjectName: subjects.find((s) => s.id === t.subjectId)?.name, levelName: levels.find((l) => l.id === t.levelId)?.name })
 
-/** GET /api/offline-bank?levels= → اختبارات معلمي المستوى نفسه (المخفية للمحرر فقط) */
-export function offlineBank({ levels: lv = [], curator = false } = {}) {
-  return respond(() => offlineBankCol().all().filter((t) => lv.includes(t.levelId) && (curator || !t.hidden)).map(decorateOB).sort((a, b) => b.at.localeCompare(a.at)))
+const obStatus = (t) => t.status || 'approved'
+/**
+ * GET /api/offline-bank?levels= → اختبارات معلمي المستوى نفسه.
+ * المعلم: المقبول فقط، وما رفعه هو بكل حالاته · المحرر (curator): الكل ومنه ما ينتظر قراره والمخفي.
+ */
+export function offlineBank({ levels: lv = [], curator = false, me = null } = {}) {
+  return respond(() => offlineBankCol().all()
+    .filter((t) => lv.includes(t.levelId) && (curator || t.authorId === me || (obStatus(t) === 'approved' && !t.hidden)))
+    .map((t) => ({ ...decorateOB(t), status: obStatus(t) })).sort((a, b) => b.at.localeCompare(a.at)))
+}
+/** PATCH /api/offline-bank/:id/review — المحرر وحده يقبل أو يرفض (بملاحظة إجبارية)، دون المرور بالمدير */
+export function reviewOfflineTest(id, decision, note, reviewer, role) {
+  return respond(() => {
+    if (role !== 'editor' && !['super_admin', 'admin'].includes(role)) throw new ApiError('forbidden', 'قبول الاختبارات الحضورية من صلاحية المحرر')
+    if (decision === 'rejected' && !note?.trim()) throw new ApiError('required', 'ملاحظة الرفض إجبارية')
+    return offlineBankCol().update(id, { status: decision, reviewNote: note || '', reviewedBy: reviewer, reviewedAt: new Date().toISOString() })
+  })
 }
 export function myOfflineUploads(authorId) {
-  return respond(() => offlineBankCol().all().filter((t) => t.authorId === authorId).map(decorateOB))
+  return respond(() => offlineBankCol().all().filter((t) => t.authorId === authorId).map((t) => ({ ...decorateOB(t), status: obStatus(t) })))
 }
-/** POST /api/offline-bank — يُنشر مباشرة (ليس محتوى للتلميذ) */
-export function uploadOfflineTest(author, data) {
+/** POST /api/offline-bank — يدخل «قيد المراجعة» حتى يقبله المحرر (وما يرفعه المحرر مقبول مباشرة) */
+export function uploadOfflineTest(author, data, role = 'teacher') {
   return respond(() => {
     if (!data.title?.trim() || !data.subjectId || !data.files?.test) throw new ApiError('required', 'العنوان والمادة ووثيقة الاختبار إجبارية')
-    return offlineBankCol().insert({ ...data, id: newId('ob'), authorId: author.id, authorName: fullName(author), hidden: false, at: new Date().toISOString() })
+    return offlineBankCol().insert({ ...data, id: newId('ob'), authorId: author.id, authorName: fullName(author), hidden: false, status: role === 'editor' ? 'approved' : 'pending', at: new Date().toISOString() })
   }, 400)
 }
 /** حذف وثيقة من بنك الاختبارات الحضورية — الإشراف العام وحده (المحرر يخفي فقط) */

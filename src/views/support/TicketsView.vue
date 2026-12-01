@@ -55,13 +55,13 @@ const SUBS = {
 }
 const toast = useToast()
 const STATUS_OPTS = [{ label: 'مفتوح', value: 'open' }, { label: 'قيد المعالجة', value: 'in_progress' }, { label: 'بانتظار المستخدم', value: 'waiting' }, { label: 'تم الحل', value: 'resolved' }]
-const TYPE_OPTS = [{ label: 'تقني', value: 'technical' }, { label: 'محتوى', value: 'content' }, { label: 'حساب', value: 'account' }, { label: 'مقترح', value: 'suggestion' }]
+const TYPE_OPTS = [{ label: 'تقني', value: 'technical' }, { label: 'محتوى', value: 'content' }, { label: 'حساب', value: 'account' }, { label: 'مقترح / انشغال', value: 'suggestion' }]
 const rows = ref([])
 const cur = ref(null)
 const reply = ref('')
 const nextStatus = ref(null)
 const busy = ref(false)
-const decorate = (r) => ({ ...r, typeLabel: TYPE_OPTS.find((x) => x.value === r.type)?.label || r.type, priorityLabel: { high: 'عالية', normal: 'عادية', low: 'منخفضة' }[r.priority] })
+const decorate = (r) => ({ ...r, typeLabel: r.kind ? (r.kind === 'concern' ? 'انشغال' : 'مقترح') : TYPE_OPTS.find((x) => x.value === r.type)?.label || r.type, priorityLabel: { high: 'عالية', normal: 'عادية', low: 'منخفضة' }[r.priority] })
 const load = async () => (rows.value = (await listTickets(auth.role)).map(decorate))
 onMounted(load)
 function open(r) {

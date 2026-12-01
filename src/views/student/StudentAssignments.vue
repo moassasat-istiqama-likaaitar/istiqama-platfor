@@ -3,24 +3,15 @@
   <div class="sa" :class="`sa--${theme}`">
     <header class="sa__head">
       <h1>{{ titles[theme] }}</h1>
-      <div class="sa__tabs">
+      <div v-if="theme !== 'kids'" class="sa__tabs">
         <button v-for="tb in tabs" :key="tb" type="button" class="pill" :class="{ 'is-active': tab === tb }" @click="tab = tb">
           {{ tabLabels[theme][tb] }} <span class="pill__count">{{ grouped[tb].length }}</span>
         </button>
       </div>
     </header>
 
-    <!-- البراعم: بطاقات تحديات كبيرة -->
-    <div v-if="theme === 'kids'" class="k-grid">
-      <RouterLink v-for="a in visible" :key="a.id" :to="`/app/activity/${a.id}`" class="k-card" :style="{ '--c': a.subject.color }">
-        <span class="k-card__icon"><i :class="a.type === 'quiz' ? 'pi pi-question' : 'pi pi-pencil'" /></span>
-        <strong>{{ a.type === 'quiz' ? 'لعبة أسئلة' : 'واجب' }}</strong>
-        <span>{{ a.label }}</span>
-        <span v-if="a.state === 'graded'" class="k-card__stars"><i v-for="n in 3" :key="n" class="pi" :class="n <= Math.round((a.score / a.maxScore) * 3) ? 'pi-star-fill' : 'pi-star'" /></span>
-        <span v-else-if="a.state === 'submitted'" class="k-card__tag">أرسلته ✓</span>
-        <span v-else class="k-card__tag" :class="{ late: a.state === 'late' }">{{ due(a).text }}</span>
-      </RouterLink>
-    </div>
+    <!-- البراعم: رحلة التحديات (كمسار الدروس)، مرتبة: ما أنجزته ثم ما ينتظرني -->
+    <KidsJourney v-if="theme === 'kids'" :items="all" :due-text="(a) => due(a).text" />
 
     <!-- المستكشفون: سجل المهام -->
     <div v-else-if="theme === 'juniors'" class="j-log">
@@ -58,6 +49,7 @@ import EmptyState from '@/components/EmptyState.vue'
 import * as learning from '@/api/learning'
 import { useStudentStore } from '@/stores/student'
 import { dueInfo } from '@/utils/due'
+import KidsJourney from './kids/KidsJourney.vue'
 import { gregorian } from '@/utils/dates'
 
 const { t, locale } = useI18n()

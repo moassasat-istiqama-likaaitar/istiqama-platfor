@@ -5,7 +5,7 @@
       <input v-model="draft" :placeholder="placeholder" />
       <button type="submit" :disabled="!draft.trim()"><i class="pi pi-send" /></button>
     </form>
-    <div v-for="c in comments" :key="c.id" class="lc__item" :class="{ teacher: c.role === 'teacher' }">
+    <div v-for="c in comments" :key="c.id" class="lc__item" :class="{ teacher: c.role === 'teacher' || c.role === 'editor', reply: c.reply }">
       <span class="lc__av">{{ c.author.charAt(0) }}</span>
       <div class="lc__b"><strong>{{ c.author }}</strong> <small>{{ timeAgo(c.at, t) }}</small><p>{{ c.body }}</p></div>
     </div>
@@ -42,4 +42,5 @@ function send() {
 .lc__b { flex: 1; background: var(--bg); padding: 0.5rem 0.85rem; border-radius: 14px; }
 .lc__b small { color: var(--muted); font-size: 0.72rem; }
 .lc__b p { margin: 0.15rem 0 0; }
+.lc__item.reply { margin-inline-start: 2.2rem; }
 </style>

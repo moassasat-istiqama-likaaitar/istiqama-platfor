@@ -88,7 +88,7 @@
         <div class="pv__kw"><span v-for="k in preview.item.keywords" :key="k" class="chip"># {{ k }}</span></div>
       </div>
       <template #footer>
-        <StarRate v-if="auth.role === 'teacher' && preview.item" class="me-auto" label="تقديرك لتصميمه" :model-value="myStars" @update:model-value="rateItem" />
+        <TeacherRating v-if="auth.role === 'teacher' && preview.item" class="me-auto" :item-id="preview.item.id" kind="content" />
         <Button v-if="isTop(auth.role)" label="حذف من المكتبة" icon="pi pi-trash" text severity="danger" @click="delOpen = true" />
         <Button :label="t('common.close')" text severity="secondary" @click="preview.open = false" />
         <Button v-if="['teacher', 'editor'].includes(auth.role) && ['approved', 'temp'].includes(preview.item.status)" :label="t('library.addToClass')" icon="pi pi-plus" @click="add" />
@@ -120,8 +120,7 @@ import { useAuthStore } from '@/stores/auth'
 import { classes as classesAll } from '@/mock/db'
 import LinkDialog from '@/components/library/LinkDialog.vue'
 import { isTop } from '@/config/roles'
-import StarRate from '@/components/ui/StarRate.vue'
-import { rate, myRating } from '@/api/ratings'
+import TeacherRating from '@/components/library/TeacherRating.vue'
 import { fullName } from '@/api/people'
 
 const { t } = useI18n()
@@ -157,12 +156,6 @@ function reload() {
     items.value = await libraryApi.list({ ...f }, { curator: curator.value })
   }, 150)
 }
-// تقدير المعلم لتصميم المحتوى
-const myStars = ref(0)
-async function rateItem(n) {
-  myStars.value = n
-  await rate(preview.item.id, 'content', auth.person.id, 'teacher', n)
-}
 const delOpen = ref(false)
 async function doDelete() {
   try {
@@ -181,7 +174,6 @@ function reset() {
 }
 function open(c) {
   preview.item = c
-  myStars.value = myRating(c.id, auth.person.id)
   preview.open = true
 }
 // يفتح المعلم/المحرر على مستواه الأول (يغيّره من القائمة)

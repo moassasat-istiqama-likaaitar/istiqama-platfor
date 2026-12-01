@@ -16,6 +16,7 @@ const adminMenu = [
   group('users', 'pi pi-users', [
     item('users-list', 'pi pi-id-card', ['AD02', 'AD03'], 7),
     item('users-import', 'pi pi-file-import', ['AD04'], 7),
+    item('registrations', 'pi pi-user-plus', ['SM13'], 7),
     item('users-duplicates', 'pi pi-clone', ['AD05'], 7),
     item('activity-log', 'pi pi-history', ['AD06'], 7),
     item('login-sheets', 'pi pi-id-card', ['AD21'], 7)
@@ -72,13 +73,12 @@ export const MENUS = {
       item('new-homework', 'pi pi-file-edit', ['TE14'], 4),
       item('quiz-builder', 'pi pi-question-circle', ['TE15'], 4)
     ]),
-    // المحرر يأخذ دور المعلم في أقسام مستوياته (والمستوى كقسم واحد)
-    group('teaching', 'pi pi-th-large', [
-      item('lesson-opening', 'pi pi-calendar', ['ED07'], 5),
-      item('my-classes', 'pi pi-th-large', ['TE02', 'TE03'], 4),
-      item('class-library', 'pi pi-bookmark', ['TE04', 'TE05'], 4),
-      item('submissions', 'pi pi-inbox', ['TE09', 'TE10'], 4)
-    ]),
+    item('lesson-opening', 'pi pi-calendar', ['ED07'], 5),
+    // مساحة «الأقسام»: المحرر يأخذ دور المعلم في أقسام مستوياته (والمستوى كقسم واحد)
+    { ...item('my-classes', 'pi pi-th-large', ['TE02', 'TE03'], 4), space: 'classes' },
+    { ...item('class-preview', 'pi pi-eye', ['TE20'], 4), space: 'classes' },
+    { ...item('class-library', 'pi pi-bookmark', ['TE04', 'TE05'], 4), space: 'classes' },
+    { ...item('submissions', 'pi pi-inbox', ['TE09', 'TE10'], 4), space: 'classes' },
     group('reports', 'pi pi-chart-bar', [
       item('editor-reports', 'pi pi-chart-bar', ['ED06'], 5),
       item('reports-contributors', 'pi pi-users', ['RP01'], 5),
@@ -95,9 +95,11 @@ export const MENUS = {
       item('students', 'pi pi-users', ['SM03'], 6),
       item('parents', 'pi pi-user-plus', ['SM04'], 6),
       item('users-import', 'pi pi-file-import', ['AD04'], 6),
+      item('registrations', 'pi pi-user-plus', ['SM13'], 6),
       item('login-sheets', 'pi pi-id-card', ['SM12'], 6)
     ]),
     item('school-classes', 'pi pi-th-large', ['SM06'], 6),
+    item('class-preview', 'pi pi-eye', ['TE20'], 6),
     group('content', 'pi pi-book', [
       item('teacher-files-review', 'pi pi-check-square', ['SM07'], 6),
       item('content-follow', 'pi pi-eye', ['SM08'], 6)
@@ -112,6 +114,7 @@ export const MENUS = {
     item('home', 'pi pi-home', ['TE01'], 4),
     item('my-classes', 'pi pi-th-large', ['TE02', 'TE03', 'TE06', 'TE07'], 4),
     item('class-library', 'pi pi-bookmark', ['TE04', 'TE05'], 4),
+    item('class-preview', 'pi pi-eye', ['TE20'], 4),
     item('submissions', 'pi pi-inbox', ['TE09', 'TE10'], 4),
     item('central-library', 'pi pi-book', ['TE11', 'TE12'], 4),
     item('reports-activity', 'pi pi-bolt', ['RP02'], 4),
@@ -151,6 +154,15 @@ export const MENUS = {
     item('support-team', 'pi pi-users', ['SU04'], 8)
   ]
 }
+
+/**
+ * المحرر يعمل في مساحتين بزر تبديل أعلى القائمة: «التحرير» (المكتبة، المراجعة، البنوك، الإنتاج، فتح الدروس، التقارير)
+ * و«الأقسام» (أقسام مستوياته كمعلم). العنصر بلا space مشترك (الرئيسية، البلاغات...)، والمعلَّم space: 'classes' للأقسام،
+ * وما سواه للتحرير.
+ */
+export const EDITOR_SPACES = [{ value: 'edit', label: 'التحرير', icon: 'pi pi-pencil' }, { value: 'classes', label: 'الأقسام', icon: 'pi pi-th-large' }]
+const SHARED = ['home', 'tickets', 'feedback']
+export const spaceOf = (entry) => (SHARED.includes(entry.key) ? null : entry.space || 'edit')
 
 /** كل العناصر مسطّحة (للبحث عن عنوان شاشة ومرحلتها) */
 export function flatItems(role) {

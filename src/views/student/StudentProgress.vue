@@ -2,6 +2,7 @@
   <!-- ST10: تقدمي — النقاط والمستوى والشارات (الآلية وشارات المعلم) -->
   <div v-if="r" class="sp" :class="`sp--${theme}`">
     <!-- ================= البراعم: لوحة الملصقات ================= -->
+    <MonthlyCards :theme="theme" />
     <template v-if="theme === 'kids'">
       <section class="k-jar">
         <div class="k-jar__star"><i class="pi pi-star-fill" /></div>
@@ -104,6 +105,7 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
 import * as learning from '@/api/learning'
+import MonthlyCards from '@/components/student/MonthlyCards.vue'
 import { useStudentStore } from '@/stores/student'
 
 const student = useStudentStore()

@@ -21,18 +21,25 @@ const seed = () => {
     }
     for (let k = 0; k < 1 + (i % 3); k++) {
       const t = teachers[(i * 5 + k) % teachers.length]
-      out.push({ id: `${id}:${t.personId}`, itemId: id, kind, personId: t.personId, role: 'teacher', stars: 3 + ((i + k) % 3), at: new Date(Date.now() - (k + 2) * 864e5).toISOString() })
+      const st = 3 + ((i + k) % 3)
+      const criteria = kind === 'content' ? { explain: st, design: Math.max(1, st - ((i + k) % 2)) } : { importance: st }
+      out.push({ id: `${id}:${t.personId}`, itemId: id, kind, personId: t.personId, role: 'teacher', stars: kind === 'content' ? (criteria.explain + criteria.design) / 2 : st, criteria, at: new Date(Date.now() - (k + 2) * 864e5).toISOString() })
     }
   })
   return out
 }
-const ratings = collection('ratings', seed)
+const ratings = collection('ratings2', seed)
 
 export const myRating = (itemId, personId) => ratings.find(`${itemId}:${personId}`)?.stars || 0
+/** معايير تقدير المعلم المحفوظة (محتوى: explain/design · تقييم: importance) */
+export const myCriteria = (itemId, personId) => ratings.find(`${itemId}:${personId}`)?.criteria || null
 /** POST /api/ratings { itemId, kind, stars } */
-export function setRatingSync(itemId, kind, personId, role, stars) {
+/** stars رقم (التلميذ: الاستفادة) أو كائن معايير (المعلم) — النجوم = متوسط المعايير */
+export function setRatingSync(itemId, kind, personId, role, value) {
   const id = `${itemId}:${personId}`
-  const row = { id, itemId, kind, personId, role, stars, at: new Date().toISOString() }
+  const criteria = typeof value === 'object' ? value : null
+  const stars = criteria ? Math.round((Object.values(criteria).reduce((a, b) => a + b, 0) / Object.values(criteria).length) * 10) / 10 : value
+  const row = { id, itemId, kind, personId, role, stars, criteria, at: new Date().toISOString() }
   return ratings.find(id) ? ratings.update(id, row) : ratings.insert(row)
 }
 export function rate(itemId, kind, personId, role, stars) {
@@ -59,7 +66,8 @@ export function ratingsReport({ levelIds = null } = {}) {
       const m = itemMeta(kind, id)
       if (!m || (levelIds && !levelIds.includes(m.levelId))) return null
       const st = rs.filter((r) => r.role === 'student'), te = rs.filter((r) => r.role === 'teacher')
-      return { id, kind, kindLabel: kind === 'content' ? 'محتوى' : 'واجب / تقييم', ...m, students: avg(st), studentsCount: st.length, teachers: avg(te), teachersCount: te.length, overall: avg(rs) }
+      const crit = (k) => { const xs = te.filter((r) => r.criteria?.[k]); return xs.length ? Math.round((xs.reduce((n, r) => n + r.criteria[k], 0) / xs.length) * 10) / 10 : null }
+      return { id, kind, kindLabel: kind === 'content' ? 'محتوى' : 'واجب / تقييم', ...m, students: avg(st), studentsCount: st.length, teachers: avg(te), teachersCount: te.length, explain: crit('explain'), design: crit('design'), importance: crit('importance'), overall: avg(rs) }
     }).filter(Boolean)
     const all = ratings.all().filter((r) => rows.some((x) => x.id === r.itemId))
     return {
